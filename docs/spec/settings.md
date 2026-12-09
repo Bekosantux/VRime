@@ -24,6 +24,7 @@ SteamVR ダッシュボードにこのアプリのタブ「VRime」を追加し�
 | カテゴリ | 項目 | 既定 |
 |---|---|---|
 | 表示 | テーマ（ダーク / ライム） | ライム |
+| | ボードの不透明度（[keyboard.md](keyboard.md#不透明度)） | 100% |
 | | 表示位置の5項目（[keyboard.md](keyboard.md#表示位置)） | |
 | 入力 | トリガーのしきい値・スティックのしきい値・長押しの時間（[grip-input.md](grip-input.md)） | |
 | 外部連携 | 起動時にVRChatにフォーカス（[output.md](output.md#vrchat)） | オン |
@@ -39,7 +40,7 @@ SteamVR ダッシュボードにこのアプリのタブ「VRime」を追加し�
 
 ### 反映と保存
 
-- 変えた値は、キーボードの位置と入力の判定、テーマ、チャットボックスへの入力中の文字の表示、変換を使えるか、貼り付けモードを戻すか、入力が空の確定で Enter を送信するかにすぐ反映する。「起動時にVRChatにフォーカス」は次回の起動から有効。
+- 変えた値は、キーボードの位置・不透明度と入力の判定、テーマ、チャットボックスへの入力中の文字の表示、変換を使えるか、貼り付けモードを戻すか、入力が空の確定で Enter を送信するかにすぐ反映する。「起動時にVRChatにフォーカス」は次回の起動から有効。
 - 保存は値が確定したとき（スライダーを離したとき、ボタン・スイッチ・選択肢を押したとき）に行う。
 - 保存に失敗しても、アプリは動き続ける（反映済みの値はそのまま使う）。
 
@@ -58,7 +59,7 @@ SteamVR ダッシュボードにこのアプリのタブ「VRime」を追加し�
 ```json
 {
   "version": 1,
-  "display": { "downMeters": 0.26, "forwardMeters": 0.85, "rightMeters": 0, "tiltDegrees": 17, "widthMeters": 0.45, "theme": "lime" },
+  "display": { "downMeters": 0.26, "forwardMeters": 0.85, "rightMeters": 0, "tiltDegrees": 17, "widthMeters": 0.45, "theme": "lime", "boardOpacity": 1 },
   "grip": { "triggerThreshold": 0.7, "stickThreshold": 0.5, "repeatDelaySeconds": 0.5 },
   "vrchat": { "focusOnStartup": true, "showTypingText": true, "resetPasteModeAfterSend": true },
   "desktop": { "sendEnterOnEmptyCommit": true },

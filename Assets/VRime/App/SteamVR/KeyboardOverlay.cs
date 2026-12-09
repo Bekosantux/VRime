@@ -19,12 +19,15 @@ namespace VRime.App.SteamVR
         OverlayTextureSubmitter _submitter;
         ulong _handle;
         bool _visible;
+        float _opacity = float.NaN;
 
         /// <param name="placement">最初の位置。</param>
-        public KeyboardOverlay(RenderTexture texture, KeyboardPlacement placement)
+        /// <param name="opacity">最初の不透明度（0〜1）。</param>
+        public KeyboardOverlay(RenderTexture texture, KeyboardPlacement placement, float opacity)
         {
             IntPtr nativeTexture = OverlayTextures.GetNativeTexture(texture, nameof(texture));
             if (placement == null) throw new ArgumentNullException(nameof(placement));
+            CheckOpacity(opacity);
 
             CVROverlay overlay = OpenVR.Overlay;
             OpenVRErrors.Check(overlay.CreateOverlay(OverlayKey, FriendlyName, ref _handle), "CreateOverlay(" + OverlayKey + ")");
@@ -32,6 +35,7 @@ namespace VRime.App.SteamVR
             {
                 OverlayTextures.Configure(_handle);
                 ApplyPlacement(placement);
+                ApplyOpacity(opacity);
                 _submitter = new OverlayTextureSubmitter(_handle, nativeTexture);
             }
             catch
@@ -66,6 +70,14 @@ namespace VRime.App.SteamVR
             ThrowIfDisposed();
             if (placement == null) throw new ArgumentNullException(nameof(placement));
             ApplyPlacement(placement);
+        }
+
+        /// <summary>オーバーレイ全体の不透明度（0〜1）を変える。表示中でもそのまま反映される。</summary>
+        public void SetOpacity(float opacity)
+        {
+            ThrowIfDisposed();
+            CheckOpacity(opacity);
+            ApplyOpacity(opacity);
         }
 
         /// <summary>
@@ -113,6 +125,19 @@ namespace VRime.App.SteamVR
             OpenVRErrors.Check(
                 overlay.SetOverlayTransformTrackedDeviceRelative(_handle, OpenVR.k_unTrackedDeviceIndex_Hmd, ref transform),
                 "SetOverlayTransformTrackedDeviceRelative");
+        }
+
+        void ApplyOpacity(float opacity)
+        {
+            if (_opacity == opacity) return;
+            OpenVRErrors.Check(OpenVR.Overlay.SetOverlayAlpha(_handle, opacity), "SetOverlayAlpha");
+            _opacity = opacity;
+        }
+
+        static void CheckOpacity(float opacity)
+        {
+            if (!(opacity >= 0f && opacity <= 1f))
+                throw new ArgumentOutOfRangeException(nameof(opacity), opacity, "0〜1 である必要があります。");
         }
 
         void ThrowIfDisposed()

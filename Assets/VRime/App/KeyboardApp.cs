@@ -256,7 +256,7 @@ namespace VRime.App
 #if UNITY_EDITOR
             var debugPlatform = _platform as DebugKeyboardPlatform;
             _preview = new KeyboardPreview(_session, _platform, _keyboardTarget.Texture, _settingsTarget.Texture,
-                debugPlatform?.DebugHaptics, debugPlatform != null ? _settingsForm : null);
+                () => _settingsForm.Settings.BoardOpacity, debugPlatform?.DebugHaptics, debugPlatform != null ? _settingsForm : null);
 #endif
 
             _settingsForm.QuitRequested += OnQuitRequested;
@@ -319,7 +319,7 @@ namespace VRime.App
         {
             // エディターではエディター自体が SteamVR に登録されてしまうため、登録はビルドだけで行う。
             return new OpenVRPlatform(_keyboardTarget, _settingsTarget, _settingsForm, _settingsForm.Settings.Placement,
-                registerApplication: !Application.isEditor);
+                _settingsForm.Settings.BoardOpacity, registerApplication: !Application.isEditor);
         }
 
         void Update()
@@ -483,6 +483,7 @@ namespace VRime.App
         {
             _session.ApplySettings(settings.ToKeyboardSettings());
             _platform.SetPlacement(settings.Placement);
+            _platform.SetBoardOpacity(settings.BoardOpacity);
             // 再描画は、各ビューがテーマのバージョンの変化を見て行う。
             _theme.Set(_themes.Get(settings.Theme));
         }

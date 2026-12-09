@@ -21,6 +21,7 @@ namespace VRime.App.Settings
         const string TiltKey = "tiltDegrees";
         const string WidthKey = "widthMeters";
         const string ThemeKey = "theme";
+        const string BoardOpacityKey = "boardOpacity";
         const string DarkTheme = "dark";
         const string LimeTheme = "lime";
         const string GripKey = "grip";
@@ -51,6 +52,7 @@ namespace VRime.App.Settings
                     [TiltKey] = Number(p.TiltDegrees),
                     [WidthKey] = Number(p.WidthMeters),
                     [ThemeKey] = ThemeName(settings.Theme),
+                    [BoardOpacityKey] = Number(settings.BoardOpacity),
                 },
                 [GripKey] = new JObject
                 {
@@ -125,6 +127,7 @@ namespace VRime.App.Settings
                 return new UserSettings(
                     placement,
                     theme,
+                    OptionalNumber(display, BoardOpacityKey, defaults.BoardOpacity),
                     OptionalNumber(grip, TriggerKey, defaults.TriggerThreshold),
                     OptionalNumber(grip, StickKey, defaults.StickThreshold),
                     OptionalNumber(grip, RepeatDelayKey, defaults.RepeatDelaySeconds),

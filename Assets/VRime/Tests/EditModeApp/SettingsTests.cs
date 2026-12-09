@@ -121,6 +121,9 @@ namespace VRime.App.Tests
         [Test]
         public void 範囲外の値は例外()
         {
+            Assert.Throws<ArgumentOutOfRangeException>(() => UserSettings.Default.WithBoardOpacity(0.15f));
+            Assert.Throws<ArgumentOutOfRangeException>(() => UserSettings.Default.WithBoardOpacity(1.05f));
+            Assert.Throws<ArgumentOutOfRangeException>(() => UserSettings.Default.WithBoardOpacity(float.NaN));
             Assert.Throws<ArgumentOutOfRangeException>(() => UserSettings.Default.WithTriggerThreshold(0.04f));
             Assert.Throws<ArgumentOutOfRangeException>(() => UserSettings.Default.WithStickThreshold(1f));
             Assert.Throws<ArgumentOutOfRangeException>(() => UserSettings.Default.WithRepeatDelaySeconds(0.15f));
@@ -160,6 +163,19 @@ namespace VRime.App.Tests
         public void 未知のテーマは例外()
         {
             Assert.Throws<ArgumentOutOfRangeException>(() => UserSettings.Default.WithTheme((ColorTheme)99));
+        }
+
+        [Test]
+        public void ボードの不透明度は既定で1_変えてもほかの値は変わらない()
+        {
+            Assert.AreEqual(1f, UserSettings.Default.BoardOpacity);
+            UserSettings translucent = UserSettings.Default.WithBoardOpacity(0.75f);
+            Assert.AreEqual(0.75f, translucent.BoardOpacity);
+            Assert.AreNotEqual(UserSettings.Default, translucent);
+            Assert.AreEqual(UserSettings.Default, translucent.WithBoardOpacity(1f));
+            Assert.AreEqual(translucent, UserSettings.Default.WithBoardOpacity(0.75f));
+            Assert.AreEqual(translucent.GetHashCode(), UserSettings.Default.WithBoardOpacity(0.75f).GetHashCode());
+            Assert.AreEqual(0.75f, translucent.WithTheme(ColorTheme.Dark).WithStickThreshold(0.4f).WithPlacement(KeyboardPlacement.Default.WithTilt(30f)).BoardOpacity);
         }
 
         [Test]
@@ -259,6 +275,7 @@ namespace VRime.App.Tests
             UserSettings settings = UserSettings.Default
                 .WithPlacement(new KeyboardPlacement(0.31f, 0.72f, -0.12f, 25f, 0.52f))
                 .WithTheme(ColorTheme.Lime)
+                .WithBoardOpacity(0.65f)
                 .WithTriggerThreshold(0.55f)
                 .WithStickThreshold(0.35f)
                 .WithRepeatDelaySeconds(0.65f)
@@ -284,6 +301,8 @@ namespace VRime.App.Tests
             StringAssert.Contains("\"useGoogleConversion\": false", json);
             StringAssert.Contains("\"theme\": \"lime\"", json);
             StringAssert.Contains("\"theme\": \"dark\"", SettingsSerializer.Serialize(UserSettings.Default.WithTheme(ColorTheme.Dark)));
+            StringAssert.Contains("\"boardOpacity\": 1", json);
+            StringAssert.Contains("\"boardOpacity\": 0.65", SettingsSerializer.Serialize(UserSettings.Default.WithBoardOpacity(0.65f)));
         }
 
         [Test]
@@ -309,6 +328,8 @@ namespace VRime.App.Tests
             Assert.AreEqual(UserSettings.Default, SettingsSerializer.Deserialize("{\"version\":1}"));
             Assert.AreEqual(ColorTheme.Lime, settings.Theme);
             Assert.AreEqual(ColorTheme.Dark, SettingsSerializer.Deserialize("{\"version\":1,\"display\":{\"theme\":\"dark\"}}").Theme);
+            Assert.AreEqual(1f, settings.BoardOpacity);
+            Assert.AreEqual(0.5f, SettingsSerializer.Deserialize("{\"version\":1,\"display\":{\"boardOpacity\":0.5}}").BoardOpacity);
         }
 
         [TestCase("")]
@@ -338,6 +359,10 @@ namespace VRime.App.Tests
         [TestCase("{\"version\":1,\"display\":{\"theme\":\"Lime\"}}")]
         [TestCase("{\"version\":1,\"display\":{\"theme\":1}}")]
         [TestCase("{\"version\":1,\"display\":{\"theme\":null}}")]
+        [TestCase("{\"version\":1,\"display\":{\"boardOpacity\":0.15}}")]
+        [TestCase("{\"version\":1,\"display\":{\"boardOpacity\":1.05}}")]
+        [TestCase("{\"version\":1,\"display\":{\"boardOpacity\":\"0.5\"}}")]
+        [TestCase("{\"version\":1,\"display\":{\"boardOpacity\":null}}")]
         public void 正しくない内容はFormatException(string json)
         {
             Assert.Throws<FormatException>(() => SettingsSerializer.Deserialize(json));
@@ -564,7 +589,7 @@ namespace VRime.App.Tests
             Assert.AreEqual(SettingsHit.Toggle(typing.Item), _layout.HitTest(down.Slider.center, Integration, null, null));
 
             // input のページは 3 行のため、display の最後の行の位置には対象がない。
-            SettingsRowLayout width = _layout.PageOf(Display).Rows[4];
+            SettingsRowLayout width = _layout.PageOf(Display).Rows[5];
             Assert.AreEqual(SettingsHit.None, _layout.HitTest(width.Increase.center, InputCategory, null, null));
         }
 
@@ -710,8 +735,9 @@ namespace VRime.App.Tests
             SettingsPageLayout DisplayWith(params Rect[] options)
             {
                 var rows = new List<SettingsRowLayout>();
-                NumberSettingItem[] numbers = { SettingsCatalog.FindNumber("downMeters"), SettingsCatalog.FindNumber("forwardMeters"),
-                    SettingsCatalog.FindNumber("rightMeters"), SettingsCatalog.FindNumber("tiltDegrees"), SettingsCatalog.FindNumber("widthMeters") };
+                NumberSettingItem[] numbers = { SettingsCatalog.FindNumber("boardOpacity"), SettingsCatalog.FindNumber("downMeters"),
+                    SettingsCatalog.FindNumber("forwardMeters"), SettingsCatalog.FindNumber("rightMeters"),
+                    SettingsCatalog.FindNumber("tiltDegrees"), SettingsCatalog.FindNumber("widthMeters") };
                 for (int i = 0; i < numbers.Length; i++) rows.Add(TestSettingsLayout.Row(numbers[i], 216f + 72f * i));
                 return new SettingsPageLayout(Display, TestSettingsLayout.Tab(0), rows, Array.Empty<SettingsToggleLayout>(),
                     new[] { new SettingsDropdownLayout(theme, button, options) });
@@ -840,11 +866,14 @@ namespace VRime.App.Tests
         [Test]
         public void 値の表示()
         {
+            NumberSettingItem opacity = SettingsCatalog.FindNumber("boardOpacity");
             NumberSettingItem down = SettingsCatalog.FindNumber("downMeters");
             NumberSettingItem right = SettingsCatalog.FindNumber("rightMeters");
             NumberSettingItem tilt = SettingsCatalog.FindNumber("tiltDegrees");
             NumberSettingItem trigger = SettingsCatalog.FindNumber("triggerThreshold");
             NumberSettingItem repeat = SettingsCatalog.FindNumber("repeatDelaySeconds");
+            Assert.AreEqual("100%", opacity.Format(1f));
+            Assert.AreEqual("20%", opacity.Format(0.2f));
             Assert.AreEqual("26 cm", down.Format(0.26f));
             Assert.AreEqual("中央", right.Format(0f));
             Assert.AreEqual("右 12 cm", right.Format(0.12f));
@@ -860,6 +889,7 @@ namespace VRime.App.Tests
         {
             UserSettings s = UserSettings.Default;
             NumberSettingItem down = SettingsCatalog.FindNumber("downMeters");
+            Assert.AreEqual(0.65f, SettingsCatalog.FindNumber("boardOpacity").Set(s, 0.65f).BoardOpacity);
             Assert.AreEqual(0.30f, down.Get(down.Set(s, 0.30f)));
             Assert.AreEqual(1.20f, SettingsCatalog.FindNumber("forwardMeters").Set(s, 1.20f).Placement.ForwardMeters);
             Assert.AreEqual(-0.10f, SettingsCatalog.FindNumber("rightMeters").Set(s, -0.10f).Placement.RightMeters);
@@ -942,7 +972,7 @@ namespace VRime.App.Tests
         public void カテゴリの並びと項目()
         {
             CollectionAssert.AreEqual(new[] { "display", "input", "integration", "privacy" }, Keys(SettingsCatalog.Categories, c => c.Key));
-            CollectionAssert.AreEqual(new[] { "theme", "downMeters", "forwardMeters", "rightMeters", "tiltDegrees", "widthMeters" },
+            CollectionAssert.AreEqual(new[] { "theme", "boardOpacity", "downMeters", "forwardMeters", "rightMeters", "tiltDegrees", "widthMeters" },
                 Keys(SettingsCatalog.FindCategory("display").Items, i => i.Key));
             CollectionAssert.AreEqual(new[] { "triggerThreshold", "stickThreshold", "repeatDelaySeconds" },
                 Keys(SettingsCatalog.FindCategory("input").Items, i => i.Key));
@@ -985,6 +1015,7 @@ namespace VRime.App.Tests
             UserSettings changed = UserSettings.Default
                 .WithPlacement(KeyboardPlacement.Default.WithTilt(30f))
                 .WithTheme(ColorTheme.Dark)
+                .WithBoardOpacity(0.5f)
                 .WithStickThreshold(0.8f)
                 .WithRepeatDelaySeconds(0.7f)
                 .WithVRChat(new VRChatSettings(false, false, false))
@@ -992,13 +1023,14 @@ namespace VRime.App.Tests
                 .WithPrivacy(new PrivacySettings(true));
 
             UserSettings display = SettingsCatalog.FindCategory("display").ResetToDefault(changed);
-            Assert.AreEqual(changed.WithPlacement(KeyboardPlacement.Default).WithTheme(ColorTheme.Lime), display);
+            Assert.AreEqual(changed.WithPlacement(KeyboardPlacement.Default).WithTheme(ColorTheme.Lime).WithBoardOpacity(1f), display);
 
             UserSettings input = SettingsCatalog.FindCategory("input").ResetToDefault(changed);
             Assert.AreEqual(UserSettings.Default.StickThreshold, input.StickThreshold);
             Assert.AreEqual(UserSettings.Default.RepeatDelaySeconds, input.RepeatDelaySeconds);
             Assert.AreEqual(changed.Placement, input.Placement);
             Assert.AreEqual(changed.Theme, input.Theme);
+            Assert.AreEqual(changed.BoardOpacity, input.BoardOpacity);
             Assert.AreEqual(changed.VRChat, input.VRChat);
             Assert.AreEqual(changed.Desktop, input.Desktop);
             Assert.AreEqual(changed.Privacy, input.Privacy);
@@ -1151,6 +1183,26 @@ namespace VRime.App.Tests
             SelectCategory(_form, "input");
             Click(_form, Row("triggerThreshold").Decrease.center);
             Assert.AreEqual(0.65f, _form.Settings.TriggerThreshold);
+        }
+
+        [Test]
+        public void ボードの不透明度は減らすボタンとスライダーで変えて確定する()
+        {
+            SettingsRowLayout row = Row("boardOpacity");
+            Click(_form, row.Increase.center);
+            Assert.AreEqual(1f, _form.Settings.BoardOpacity, "既定の 100% から増やしても変わらない");
+            Assert.AreEqual(0, _committed.Count);
+
+            Click(_form, row.Decrease.center);
+            Assert.AreEqual(0.95f, _form.Settings.BoardOpacity);
+            Assert.AreEqual(1, _committed.Count);
+
+            float y = row.Slider.center.y;
+            _form.PointerDown(new Vector2(row.Track.xMin, y));
+            Assert.AreEqual(UserSettings.BoardOpacityRange.Min, _form.Settings.BoardOpacity);
+            _form.PointerUp(new Vector2(row.Track.xMin, y));
+            Assert.AreEqual(2, _committed.Count);
+            Assert.AreEqual(UserSettings.BoardOpacityRange.Min, _committed[1].BoardOpacity);
         }
 
         [Test]

@@ -117,7 +117,7 @@ App ──Tick(ControllerFrame, 時刻)──→ KeyboardSession ──IKeyboard
 - `Awake` と `Start` は `RunStartupStep` を通し、例外で終われば `enabled = false` にする（毎フレームの例外を防ぐ）。ビルドではその例外をログに残して `ErrorDialog` で示し、閉じたら終了する。エディターでは例外をそのまま送出する
 - `Awake` の順序:
   1. ビルドでは `SingleInstanceLock` を取得する。取得できなければ（起動済みのプロセスがあれば）何も作らずに終了する。
-  2. 設定を読み（`SettingsStore.Load`）、Core の設定・オーバーレイの最初の位置・表示のテーマ（`ActiveTheme`）を作る。
+  2. 設定を読み（`SettingsStore.Load`）、Core の設定・オーバーレイの最初の位置と不透明度・表示のテーマ（`ActiveTheme`）を作る。
   3. シーンの構成を `ValidateScene()` で検証し（誤りは場所を示す例外）、環境・ビュー・出力などの部品を組み立てる。
   4. ビルドでは `TrayIcon` と `DesktopSettingsWindow` を作る。ウィンドウを隠した後も設定を開けて終了できるよう、トレイのアイコンは隠す前に置く。
 - `Start`: 設定に従って `VRChatWindow.Focus` を呼び、ビルドでは `PlayerWindow.Hide` でウィンドウを隠す。
@@ -191,6 +191,6 @@ App ──Tick(ControllerFrame, 時刻)──→ KeyboardSession ──IKeyboard
   - ダッシュボードのタブのレーザー: `SettingsDashboardOverlay.Update`（`BeginFrame` の中）
   - デスクトップの設定ウィンドウのマウス（ビルド）: `DesktopSettingsWindow`（`OnGUI` の中）
   - エディターの確認表示のマウス（開発用の環境）: `KeyboardPreview`（`OnGUI` の中）
-- `SettingsForm.Changed` で `KeyboardSession.ApplySettings` と `IKeyboardPlatform.SetPlacement` を呼び（入力中の文字の表示は毎フレーム `SettingsForm.Settings` を読む）、`Committed` で保存する。
+- `SettingsForm.Changed` で `KeyboardSession.ApplySettings`・`IKeyboardPlatform.SetPlacement`・`IKeyboardPlatform.SetBoardOpacity` を呼び（入力中の文字の表示は毎フレーム `SettingsForm.Settings` を読む）、`Committed` で保存する。
 - 保存の失敗（`IOException` / `UnauthorizedAccessException`）は `SettingsForm.SetNotice` で画面に出し、次に保存できたら読み込み時の通知に戻す。
 - データの保存先（`%AppData%\VRime`）は `AppInfo.DataDirectory` で揃える。
