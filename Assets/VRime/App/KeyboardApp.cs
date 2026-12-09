@@ -246,7 +246,7 @@ namespace VRime.App
             _chatbox = new VRChatChatbox(appSettings);
             // 時刻は Update と同じく Time.timeScale に影響されないものを使う。
             _desktop = new DesktopTextSender(() => Time.realtimeSinceStartupAsDouble);
-            _router = TextOutputRouter.Create(appSettings, _chatbox, _desktop, _monitor);
+            _router = TextOutputRouter.Create(_chatbox, _desktop, _monitor, () => _settingsForm.Settings.Desktop.SendEnterOnEmptyCommit);
 
             // 環境の作成は、描画先が揃ったあとに行う。OpenVR の初期化に失敗した場合は例外にする（別の環境へは切り替えない）。
             _platform = CreatePlatform();
@@ -543,9 +543,12 @@ namespace VRime.App
             return result.Success;
         }
 
-        bool IKeyboardEffects.OnClearRequested()
+        bool IKeyboardEffects.OnEmptyCommitRequested()
         {
-            return _router.Clear();
+            // 送信先が対象外のときは通知しない（送信の失敗ではないため）。
+            if (!_router.TryCommitEmpty(out OutputResult result)) return false;
+            if (!result.Success) _session.SetNotice(result.Notice);
+            return result.Success;
         }
     }
 }

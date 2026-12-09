@@ -204,6 +204,51 @@ namespace VRime.App.Tests
             Assert.AreEqual(vrchat, settings.VRChat);
             Assert.Throws<ArgumentNullException>(() => UserSettings.Default.WithVRChat(null));
         }
+
+        [Test]
+        public void 入力が空の確定でのEnterは既定でオン()
+        {
+            Assert.IsTrue(UserSettings.Default.Desktop.SendEnterOnEmptyCommit);
+            Assert.AreEqual(DesktopSettings.Default, UserSettings.Default.Desktop);
+        }
+
+        [Test]
+        public void ほかの値を変えてもデスクトップの設定は変わらない()
+        {
+            var desktop = new DesktopSettings(false);
+            UserSettings settings = UserSettings.Default.WithDesktop(desktop)
+                .WithPlacement(KeyboardPlacement.Default.WithTilt(30f))
+                .WithTheme(ColorTheme.Dark)
+                .WithTriggerThreshold(0.6f)
+                .WithStickThreshold(0.4f)
+                .WithRepeatDelaySeconds(0.7f)
+                .WithVRChat(new VRChatSettings(false, false, false))
+                .WithPrivacy(new PrivacySettings(true));
+            Assert.AreEqual(desktop, settings.Desktop);
+            Assert.AreEqual(new VRChatSettings(false, false, false), settings.WithDesktop(DesktopSettings.Default).VRChat);
+            Assert.AreNotEqual(UserSettings.Default.WithDesktop(desktop), UserSettings.Default);
+            Assert.AreEqual(UserSettings.Default.WithDesktop(new DesktopSettings(true)), UserSettings.Default);
+            Assert.Throws<ArgumentNullException>(() => UserSettings.Default.WithDesktop(null));
+        }
+    }
+
+    public sealed class DesktopSettingsTests
+    {
+        [Test]
+        public void 同じ値なら等しい()
+        {
+            Assert.AreEqual(new DesktopSettings(false), new DesktopSettings(false));
+            Assert.AreEqual(new DesktopSettings(false).GetHashCode(), new DesktopSettings(false).GetHashCode());
+            Assert.AreNotEqual(new DesktopSettings(true), new DesktopSettings(false));
+            Assert.IsFalse(new DesktopSettings(false).Equals(null));
+        }
+
+        [Test]
+        public void 値を変えた設定を作れる()
+        {
+            Assert.IsFalse(DesktopSettings.Default.WithSendEnterOnEmptyCommit(false).SendEnterOnEmptyCommit);
+            Assert.AreEqual(DesktopSettings.Default, DesktopSettings.Default.WithSendEnterOnEmptyCommit(false).WithSendEnterOnEmptyCommit(true));
+        }
     }
 
     public sealed class SettingsSerializerTests
@@ -218,6 +263,7 @@ namespace VRime.App.Tests
                 .WithStickThreshold(0.35f)
                 .WithRepeatDelaySeconds(0.65f)
                 .WithVRChat(new VRChatSettings(false, true, false))
+                .WithDesktop(new DesktopSettings(false))
                 .WithPrivacy(new PrivacySettings(true));
             Assert.AreEqual(settings, SettingsSerializer.Deserialize(SettingsSerializer.Serialize(settings)));
         }
@@ -233,6 +279,8 @@ namespace VRime.App.Tests
             StringAssert.Contains("\"focusOnStartup\": true", json);
             StringAssert.Contains("\"showTypingText\": true", json);
             StringAssert.Contains("\"resetPasteModeAfterSend\": true", json);
+            StringAssert.Contains("\"desktop\": {", json);
+            StringAssert.Contains("\"sendEnterOnEmptyCommit\": true", json);
             StringAssert.Contains("\"useGoogleConversion\": false", json);
             StringAssert.Contains("\"theme\": \"lime\"", json);
             StringAssert.Contains("\"theme\": \"dark\"", SettingsSerializer.Serialize(UserSettings.Default.WithTheme(ColorTheme.Dark)));
@@ -247,7 +295,11 @@ namespace VRime.App.Tests
             Assert.AreEqual(UserSettings.Default.RepeatDelaySeconds, settings.RepeatDelaySeconds);
 
             Assert.AreEqual(VRChatSettings.Default, settings.VRChat);
+            Assert.AreEqual(DesktopSettings.Default, settings.Desktop);
             Assert.AreEqual(PrivacySettings.Default, settings.Privacy);
+            Assert.AreEqual(DesktopSettings.Default, SettingsSerializer.Deserialize("{\"version\":1,\"desktop\":{}}").Desktop);
+            Assert.AreEqual(new DesktopSettings(false),
+                SettingsSerializer.Deserialize("{\"version\":1,\"desktop\":{\"sendEnterOnEmptyCommit\":false}}").Desktop);
 
             Assert.AreEqual(new VRChatSettings(true, false, true),
                 SettingsSerializer.Deserialize("{\"version\":1,\"vrchat\":{\"showTypingText\":false}}").VRChat);
@@ -276,6 +328,10 @@ namespace VRime.App.Tests
         [TestCase("{\"version\":1,\"vrchat\":{\"showTypingText\":1}}")]
         [TestCase("{\"version\":1,\"vrchat\":{\"showTypingText\":null}}")]
         [TestCase("{\"version\":1,\"vrchat\":{\"resetPasteModeAfterSend\":0}}")]
+        [TestCase("{\"version\":1,\"desktop\":true}")]
+        [TestCase("{\"version\":1,\"desktop\":{\"sendEnterOnEmptyCommit\":\"true\"}}")]
+        [TestCase("{\"version\":1,\"desktop\":{\"sendEnterOnEmptyCommit\":1}}")]
+        [TestCase("{\"version\":1,\"desktop\":{\"sendEnterOnEmptyCommit\":null}}")]
         [TestCase("{\"version\":1,\"privacy\":false}")]
         [TestCase("{\"version\":1,\"privacy\":{\"useGoogleConversion\":\"true\"}}")]
         [TestCase("{\"version\":1,\"display\":{\"theme\":\"blue\"}}")]
@@ -552,6 +608,7 @@ namespace VRime.App.Tests
                 TestSettingsLayout.Toggle(SettingsCatalog.FindToggle("showTypingText"), 216f),
                 TestSettingsLayout.Toggle(SettingsCatalog.FindToggle("resetPasteModeAfterSend"), 288f),
                 TestSettingsLayout.Toggle(SettingsCatalog.AutoLaunch, 360f),
+                TestSettingsLayout.Toggle(SettingsCatalog.FindToggle("sendEnterOnEmptyCommit"), 432f),
             }, Array.Empty<SettingsDropdownLayout>());
             Assert.Throws<ArgumentException>(() => TestSettingsLayout.Create(page));
         }
@@ -822,9 +879,15 @@ namespace VRime.App.Tests
             Assert.IsFalse(resetPaste.Get(resetPaste.Set(s, false)));
             Assert.IsFalse(resetPaste.Set(s, false).ToKeyboardSettings().ResetPasteModeAfterSend);
 
+            ToggleSettingItem enter = SettingsCatalog.FindToggle("sendEnterOnEmptyCommit");
+            Assert.AreEqual(new DesktopSettings(false), enter.Set(s, false).Desktop);
+            Assert.IsFalse(enter.Get(enter.Set(s, false)));
+            Assert.AreEqual(s.VRChat, enter.Set(s, false).VRChat);
+
             ToggleSettingItem google = SettingsCatalog.FindToggle("useGoogleConversion");
             Assert.AreEqual(new PrivacySettings(true), google.Set(s, true).Privacy);
             Assert.AreEqual(s.VRChat, google.Set(s, true).VRChat);
+            Assert.AreEqual(s.Desktop, google.Set(s, true).Desktop);
         }
 
         [Test]
@@ -883,7 +946,7 @@ namespace VRime.App.Tests
                 Keys(SettingsCatalog.FindCategory("display").Items, i => i.Key));
             CollectionAssert.AreEqual(new[] { "triggerThreshold", "stickThreshold", "repeatDelaySeconds" },
                 Keys(SettingsCatalog.FindCategory("input").Items, i => i.Key));
-            CollectionAssert.AreEqual(new[] { "focusOnStartup", "showTypingText", "resetPasteModeAfterSend", "autoLaunch" },
+            CollectionAssert.AreEqual(new[] { "focusOnStartup", "showTypingText", "resetPasteModeAfterSend", "autoLaunch", "sendEnterOnEmptyCommit" },
                 Keys(SettingsCatalog.FindCategory("integration").Items, i => i.Key));
             CollectionAssert.AreEqual(new[] { "useGoogleConversion" },
                 Keys(SettingsCatalog.FindCategory("privacy").Items, i => i.Key));
@@ -925,6 +988,7 @@ namespace VRime.App.Tests
                 .WithStickThreshold(0.8f)
                 .WithRepeatDelaySeconds(0.7f)
                 .WithVRChat(new VRChatSettings(false, false, false))
+                .WithDesktop(new DesktopSettings(false))
                 .WithPrivacy(new PrivacySettings(true));
 
             UserSettings display = SettingsCatalog.FindCategory("display").ResetToDefault(changed);
@@ -936,10 +1000,11 @@ namespace VRime.App.Tests
             Assert.AreEqual(changed.Placement, input.Placement);
             Assert.AreEqual(changed.Theme, input.Theme);
             Assert.AreEqual(changed.VRChat, input.VRChat);
+            Assert.AreEqual(changed.Desktop, input.Desktop);
             Assert.AreEqual(changed.Privacy, input.Privacy);
 
-            UserSettings vrchat = SettingsCatalog.FindCategory("integration").ResetToDefault(changed);
-            Assert.AreEqual(changed.WithVRChat(VRChatSettings.Default), vrchat);
+            UserSettings integration = SettingsCatalog.FindCategory("integration").ResetToDefault(changed);
+            Assert.AreEqual(changed.WithVRChat(VRChatSettings.Default).WithDesktop(DesktopSettings.Default), integration);
 
             UserSettings privacy = SettingsCatalog.FindCategory("privacy").ResetToDefault(changed);
             Assert.AreEqual(changed.WithPrivacy(PrivacySettings.Default), privacy);
@@ -1277,7 +1342,8 @@ namespace VRime.App.Tests
             UserSettings initial = UserSettings.Default
                 .WithPlacement(KeyboardPlacement.Default.WithTilt(30f))
                 .WithStickThreshold(0.8f)
-                .WithVRChat(new VRChatSettings(false, false, false));
+                .WithVRChat(new VRChatSettings(false, false, false))
+                .WithDesktop(new DesktopSettings(false));
             var form = new SettingsForm(_layout, initial);
             UserSettings committed = null;
             form.Committed += s => committed = s;
@@ -1290,7 +1356,21 @@ namespace VRime.App.Tests
 
             SelectCategory(form, "integration");
             Click(form, _layout.Reset.center);
-            Assert.AreEqual(expected.WithVRChat(VRChatSettings.Default), form.Settings);
+            Assert.AreEqual(expected.WithVRChat(VRChatSettings.Default).WithDesktop(DesktopSettings.Default), form.Settings);
+        }
+
+        [Test]
+        public void 入力が空の確定でのEnterのスイッチを押すと切り替わってすぐに反映し確定する()
+        {
+            SelectCategory(_form, "integration");
+            Click(_form, Toggle("sendEnterOnEmptyCommit").Area.center);
+
+            Assert.IsFalse(_form.Settings.Desktop.SendEnterOnEmptyCommit);
+            Assert.AreEqual(UserSettings.Default.VRChat, _form.Settings.VRChat);
+            Assert.AreEqual(1, _changed.Count);
+            Assert.IsFalse(_changed[0].Desktop.SendEnterOnEmptyCommit);
+            Assert.AreEqual(1, _committed.Count);
+            Assert.AreEqual(_form.Settings, _committed[0]);
         }
 
         [Test]

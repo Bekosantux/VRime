@@ -18,12 +18,13 @@ namespace VRime.App.Settings
         public static readonly UserSettings Default = CreateDefault();
 
         public UserSettings(KeyboardPlacement placement, ColorTheme theme, float triggerThreshold, float stickThreshold, float repeatDelaySeconds,
-            VRChatSettings vrchat, PrivacySettings privacy)
+            VRChatSettings vrchat, DesktopSettings desktop, PrivacySettings privacy)
         {
             Placement = placement ?? throw new ArgumentNullException(nameof(placement));
             if (!Enum.IsDefined(typeof(ColorTheme), theme))
                 throw new ArgumentOutOfRangeException(nameof(theme), theme, "未知のテーマです。");
             VRChat = vrchat ?? throw new ArgumentNullException(nameof(vrchat));
+            Desktop = desktop ?? throw new ArgumentNullException(nameof(desktop));
             Privacy = privacy ?? throw new ArgumentNullException(nameof(privacy));
             if (!TriggerThresholdRange.Contains(triggerThreshold))
                 throw new ArgumentOutOfRangeException(nameof(triggerThreshold), triggerThreshold,
@@ -56,15 +57,18 @@ namespace VRime.App.Settings
 
         public VRChatSettings VRChat { get; }
 
+        public DesktopSettings Desktop { get; }
+
         public PrivacySettings Privacy { get; }
 
-        public UserSettings WithPlacement(KeyboardPlacement value) => new UserSettings(value, Theme, TriggerThreshold, StickThreshold, RepeatDelaySeconds, VRChat, Privacy);
-        public UserSettings WithTheme(ColorTheme value) => new UserSettings(Placement, value, TriggerThreshold, StickThreshold, RepeatDelaySeconds, VRChat, Privacy);
-        public UserSettings WithTriggerThreshold(float value) => new UserSettings(Placement, Theme, value, StickThreshold, RepeatDelaySeconds, VRChat, Privacy);
-        public UserSettings WithStickThreshold(float value) => new UserSettings(Placement, Theme, TriggerThreshold, value, RepeatDelaySeconds, VRChat, Privacy);
-        public UserSettings WithRepeatDelaySeconds(float value) => new UserSettings(Placement, Theme, TriggerThreshold, StickThreshold, value, VRChat, Privacy);
-        public UserSettings WithVRChat(VRChatSettings value) => new UserSettings(Placement, Theme, TriggerThreshold, StickThreshold, RepeatDelaySeconds, value, Privacy);
-        public UserSettings WithPrivacy(PrivacySettings value) => new UserSettings(Placement, Theme, TriggerThreshold, StickThreshold, RepeatDelaySeconds, VRChat, value);
+        public UserSettings WithPlacement(KeyboardPlacement value) => new UserSettings(value, Theme, TriggerThreshold, StickThreshold, RepeatDelaySeconds, VRChat, Desktop, Privacy);
+        public UserSettings WithTheme(ColorTheme value) => new UserSettings(Placement, value, TriggerThreshold, StickThreshold, RepeatDelaySeconds, VRChat, Desktop, Privacy);
+        public UserSettings WithTriggerThreshold(float value) => new UserSettings(Placement, Theme, value, StickThreshold, RepeatDelaySeconds, VRChat, Desktop, Privacy);
+        public UserSettings WithStickThreshold(float value) => new UserSettings(Placement, Theme, TriggerThreshold, value, RepeatDelaySeconds, VRChat, Desktop, Privacy);
+        public UserSettings WithRepeatDelaySeconds(float value) => new UserSettings(Placement, Theme, TriggerThreshold, StickThreshold, value, VRChat, Desktop, Privacy);
+        public UserSettings WithVRChat(VRChatSettings value) => new UserSettings(Placement, Theme, TriggerThreshold, StickThreshold, RepeatDelaySeconds, value, Desktop, Privacy);
+        public UserSettings WithDesktop(DesktopSettings value) => new UserSettings(Placement, Theme, TriggerThreshold, StickThreshold, RepeatDelaySeconds, VRChat, value, Privacy);
+        public UserSettings WithPrivacy(PrivacySettings value) => new UserSettings(Placement, Theme, TriggerThreshold, StickThreshold, RepeatDelaySeconds, VRChat, Desktop, value);
 
         /// <summary>Core の設定にする。この設定で扱わない値（子音の手など）は Core の既定値。</summary>
         public KeyboardSettings ToKeyboardSettings()
@@ -86,6 +90,7 @@ namespace VRime.App.Settings
                 && StickThreshold == other.StickThreshold
                 && RepeatDelaySeconds == other.RepeatDelaySeconds
                 && VRChat.Equals(other.VRChat)
+                && Desktop.Equals(other.Desktop)
                 && Privacy.Equals(other.Privacy);
         }
 
@@ -101,6 +106,7 @@ namespace VRime.App.Settings
                 hash = hash * 31 + StickThreshold.GetHashCode();
                 hash = hash * 31 + RepeatDelaySeconds.GetHashCode();
                 hash = hash * 31 + VRChat.GetHashCode();
+                hash = hash * 31 + Desktop.GetHashCode();
                 hash = hash * 31 + Privacy.GetHashCode();
                 return hash;
             }
@@ -110,7 +116,7 @@ namespace VRime.App.Settings
         {
             var core = new KeyboardSettings();
             return new UserSettings(KeyboardPlacement.Default, ColorTheme.Lime, core.TriggerThreshold, core.StickThreshold, (float)core.RepeatDelaySeconds,
-                VRChatSettings.Default, PrivacySettings.Default);
+                VRChatSettings.Default, DesktopSettings.Default, PrivacySettings.Default);
         }
 
         // float を double に変換すると 0.35 が 0.34999999403953552 になるため、float として最短の 10進表記を経由する。

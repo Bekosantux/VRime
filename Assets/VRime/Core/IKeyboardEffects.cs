@@ -24,10 +24,10 @@ namespace VRime.Core
         bool OnSendRequested(string text);
 
         /// <summary>
-        /// 入力バッファが空のときの確定キーによる、送信先の表示の消去の要求（docs/spec/output.md「入力バッファ」）。
-        /// 表示を消せる送信先なら消去を受け付けて true を返し、それ以外は何もせずに false を返す。
-        /// false のとき Core は振動で知らせる。App は通知を出さない（送信の失敗ではないため）。
+        /// 入力バッファが空のときの確定キーの要求（docs/spec/output.md「入力バッファ」）。送信先に応じた動作を同期的に試み、成否を返す。
+        /// true のとき Core はそれまでの通知を消す。false のときは振動で知らせる。
+        /// 動作を試みて失敗したときの理由の表示は App が行う。送信先が動作の対象外のときは、App は通知を出さずに false を返す。
         /// </summary>
-        bool OnClearRequested();
+        bool OnEmptyCommitRequested();
     }
 }

@@ -292,6 +292,8 @@ namespace VRime.App.Settings
                 new ToggleSettingItem("resetPasteModeAfterSend",
                     s => s.VRChat.ResetPasteModeAfterSend, (s, v) => s.WithVRChat(s.VRChat.WithResetPasteModeAfterSend(v))),
                 AutoLaunch,
+                new ToggleSettingItem("sendEnterOnEmptyCommit",
+                    s => s.Desktop.SendEnterOnEmptyCommit, (s, v) => s.WithDesktop(s.Desktop.WithSendEnterOnEmptyCommit(v))),
             }),
             new SettingsCategory("privacy", new SettingItem[]
             {

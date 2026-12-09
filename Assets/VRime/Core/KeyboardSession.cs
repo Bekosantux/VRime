@@ -317,7 +317,7 @@ namespace VRime.Core
         }
 
         // 確定キー（docs/spec/output.md「入力バッファ」）: 未確定があればそのまま確定し、なければ送信を要求する。
-        // バッファが空なら送信先の表示の消去を要求する。
+        // バッファが空なら、送信先に応じた空の確定の動作を要求する。
         // 文字数の上限を超えている間は送信を要求しない。送信に失敗したらバッファを残す。
         void PressCommitKey(Hand hand)
         {
@@ -328,7 +328,16 @@ namespace VRime.Core
             }
             else if (_buffer.Length == 0)
             {
-                _haptics.Add(new HapticEvent(hand, _effects.OnClearRequested() ? HapticKind.Input : HapticKind.Invalid));
+                if (_effects.OnEmptyCommitRequested())
+                {
+                    // バッファは変わらないため、それまでの通知（前回の失敗など）はここで消す。
+                    ClearNotice();
+                    _haptics.Add(new HapticEvent(hand, HapticKind.Input));
+                }
+                else
+                {
+                    _haptics.Add(new HapticEvent(hand, HapticKind.Invalid));
+                }
             }
             else if (!_buffer.IsOverLengthLimit)
             {

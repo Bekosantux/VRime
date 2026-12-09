@@ -14,9 +14,6 @@ namespace VRime.App.Output
         /// <summary>VRChat へ送るときに通知音を鳴らすか。</summary>
         public bool PlayChatboxNotificationSound { get; set; } = true;
 
-        /// <summary>デスクトップへ送った後に Enter を押すか。</summary>
-        public bool PressEnterAfterDesktopSend { get; set; }
-
         /// <summary>OSC の宛先ホスト（IP アドレスまたはホスト名）。</summary>
         public string OscHost
         {
