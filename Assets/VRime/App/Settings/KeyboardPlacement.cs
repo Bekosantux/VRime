@@ -43,7 +43,7 @@ namespace VRime.App.Settings
         /// <summary>ボードの傾き。上端が奥へ倒れる向きを正とし、0° は HMD の正面に垂直に立つ。</summary>
         public float TiltDegrees { get; }
 
-        /// <summary>オーバーレイ（テクスチャ全体）の幅。高さはテクスチャの縦横比で決まる。</summary>
+        /// <summary>オーバーレイ（ボード）の幅。高さはテクスチャの縦横比で決まる。</summary>
         public float WidthMeters { get; }
 
         public KeyboardPlacement WithDown(float value) => new KeyboardPlacement(value, ForwardMeters, RightMeters, TiltDegrees, WidthMeters);

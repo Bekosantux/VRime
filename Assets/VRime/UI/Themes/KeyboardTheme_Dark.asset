@@ -39,7 +39,6 @@ MonoBehaviour:
   _cellHintSelected: {r: 0.96, g: 0.97, b: 0.98, a: 0.8}
   _cellFontSize: 54
   _cellFunctionFontSize: 38
-  _panelDimAlpha: 0.35
   _captionRole: {r: 0.96, g: 0.97, b: 0.98, a: 1}
   _captionRoleFunction: {r: 0.451, g: 0.78, b: 1, a: 1}
   _chip: {r: 0, g: 0, b: 0, a: 0}

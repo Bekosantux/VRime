@@ -20,9 +20,6 @@ namespace VRime.App.View
         // 方向を置かない四隅は -1。
         static readonly int[] CellToDirection = { -1, 2, -1, 1, 0, 3, -1, 4, -1 };
 
-        [Tooltip("変換中などにパネル全体を暗くするためのもの。")]
-        [SerializeField] CanvasGroup _group;
-
         [Tooltip("左のパネルの 3×3 のセル。左上から行ごとの順。")]
         [SerializeField] GripPanelCell[] _leftCells = new GripPanelCell[CellCount];
 
@@ -41,7 +38,6 @@ namespace VRime.App.View
         [SerializeField] GripPanelChip _widthChip;
         [SerializeField] GripPanelChip _caseChip;
 
-        ActiveTheme _theme;
         GripPanelCell[] _consonantCells;
         GripPanelCell[] _vowelCells;
         GripPanelCaption _consonantCaption;
@@ -58,7 +54,6 @@ namespace VRime.App.View
 
         public void Validate()
         {
-            SceneChecks.Require(_group, this, nameof(_group));
             SceneChecks.RequireAll(_leftCells, CellCount, this, nameof(_leftCells));
             SceneChecks.RequireAll(_rightCells, CellCount, this, nameof(_rightCells));
             SceneChecks.Require(_leftCaption, this, nameof(_leftCaption));
@@ -78,7 +73,7 @@ namespace VRime.App.View
         public void Initialize(Hand consonantHand, ActiveTheme theme)
         {
             Validate();
-            _theme = theme ?? throw new ArgumentNullException(nameof(theme));
+            if (theme == null) throw new ArgumentNullException(nameof(theme));
             bool consonantLeft = consonantHand == Hand.Left;
             _consonantCells = consonantLeft ? _leftCells : _rightCells;
             _vowelCells = consonantLeft ? _rightCells : _leftCells;
@@ -94,12 +89,16 @@ namespace VRime.App.View
             _caseChip.Initialize(theme);
         }
 
-        /// <param name="dimmed">変換中など、パネルが操作を受けない間は暗くする。</param>
-        public void Refresh(GripInputMethod input, bool dimmed)
+        /// <param name="visible">
+        /// パネルを表示するか。変換の応答待ち・変換中は、同じ領域に候補欄を表示するため非表示にする（docs/spec/conversion.md「候補欄」）。
+        /// 非表示の間は中身を更新しない。再び表示するときに、その時点の <paramref name="input"/> の状態で更新する。
+        /// </param>
+        public void Refresh(GripInputMethod input, bool visible)
         {
             if (input == null) throw new ArgumentNullException(nameof(input));
+            if (gameObject.activeSelf != visible) gameObject.SetActive(visible);
+            if (!visible) return;
             GripViewState view = input.View;
-            _group.alpha = dimmed ? _theme.Current.PanelDimAlpha : 1f;
 
             for (int i = 0; i < _consonantCells.Length; i++)
             {

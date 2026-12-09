@@ -177,7 +177,6 @@ App ──Tick(ControllerFrame, 時刻)──→ KeyboardSession ──IKeyboard
 - `SetOverlayTexture` は Unity のレンダースレッドで呼ぶ（`OverlayTextureSubmitter`）。呼び出したスレッドで D3D11 のイミディエイトコンテキストを使ってコピーするため、メインスレッドから呼ぶとレンダースレッドとの同時使用になり、GPU ドライバー内でクラッシュした。
 - D3D11 の RenderTexture は上下が逆になるため、`SetOverlayTextureBounds` で `vMin=1, vMax=0` を指定する（`OverlayTextures`）。ダッシュボードのマウスの座標もこの範囲を通して求められるため、上が 0・下向きが正で届き、そのまま設定画面の座標になる。
 - 色空間は Gamma を指定する。リニア色空間のプロジェクトの RenderTexture は sRGB 形式で、バイト列が符号化済みのため。
-- キーボードの位置の基準はボードの中心で、テクスチャの中心とのずれはシーンのボードの配置から求める（`KeyboardView.BoardCenterOffset` → `OverlayPlacement`）。
 
 ## 色のテーマ
 
