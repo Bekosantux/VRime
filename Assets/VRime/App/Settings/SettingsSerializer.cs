@@ -21,6 +21,7 @@ namespace VRime.App.Settings
         const string TiltKey = "tiltDegrees";
         const string WidthKey = "widthMeters";
         const string ThemeKey = "theme";
+        const string BoardOpacityKey = "boardOpacity";
         const string DarkTheme = "dark";
         const string LimeTheme = "lime";
         const string GripKey = "grip";
@@ -31,6 +32,8 @@ namespace VRime.App.Settings
         const string FocusOnStartupKey = "focusOnStartup";
         const string ShowTypingTextKey = "showTypingText";
         const string ResetPasteModeAfterSendKey = "resetPasteModeAfterSend";
+        const string DesktopKey = "desktop";
+        const string SendEnterOnEmptyCommitKey = "sendEnterOnEmptyCommit";
         const string PrivacyKey = "privacy";
         const string UseGoogleConversionKey = "useGoogleConversion";
 
@@ -49,6 +52,7 @@ namespace VRime.App.Settings
                     [TiltKey] = Number(p.TiltDegrees),
                     [WidthKey] = Number(p.WidthMeters),
                     [ThemeKey] = ThemeName(settings.Theme),
+                    [BoardOpacityKey] = Number(settings.BoardOpacity),
                 },
                 [GripKey] = new JObject
                 {
@@ -61,6 +65,10 @@ namespace VRime.App.Settings
                     [FocusOnStartupKey] = settings.VRChat.FocusOnStartup,
                     [ShowTypingTextKey] = settings.VRChat.ShowTypingText,
                     [ResetPasteModeAfterSendKey] = settings.VRChat.ResetPasteModeAfterSend,
+                },
+                [DesktopKey] = new JObject
+                {
+                    [SendEnterOnEmptyCommitKey] = settings.Desktop.SendEnterOnEmptyCommit,
                 },
                 [PrivacyKey] = new JObject
                 {
@@ -95,11 +103,14 @@ namespace VRime.App.Settings
             JObject display = OptionalObject(root, DisplayKey);
             JObject grip = OptionalObject(root, GripKey);
             JObject vrchat = OptionalObject(root, VRChatKey);
+            JObject desktop = OptionalObject(root, DesktopKey);
             JObject privacy = OptionalObject(root, PrivacyKey);
             var vrchatSettings = new VRChatSettings(
                 OptionalBool(vrchat, FocusOnStartupKey, defaults.VRChat.FocusOnStartup),
                 OptionalBool(vrchat, ShowTypingTextKey, defaults.VRChat.ShowTypingText),
                 OptionalBool(vrchat, ResetPasteModeAfterSendKey, defaults.VRChat.ResetPasteModeAfterSend));
+            var desktopSettings = new DesktopSettings(
+                OptionalBool(desktop, SendEnterOnEmptyCommitKey, defaults.Desktop.SendEnterOnEmptyCommit));
             var privacySettings = new PrivacySettings(
                 OptionalBool(privacy, UseGoogleConversionKey, defaults.Privacy.UseGoogleConversion));
             string themeName = OptionalString(display, ThemeKey);
@@ -116,10 +127,12 @@ namespace VRime.App.Settings
                 return new UserSettings(
                     placement,
                     theme,
+                    OptionalNumber(display, BoardOpacityKey, defaults.BoardOpacity),
                     OptionalNumber(grip, TriggerKey, defaults.TriggerThreshold),
                     OptionalNumber(grip, StickKey, defaults.StickThreshold),
                     OptionalNumber(grip, RepeatDelayKey, defaults.RepeatDelaySeconds),
                     vrchatSettings,
+                    desktopSettings,
                     privacySettings);
             }
             catch (ArgumentOutOfRangeException e)

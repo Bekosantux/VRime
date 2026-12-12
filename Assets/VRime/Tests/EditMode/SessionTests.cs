@@ -460,36 +460,59 @@ namespace VRime.Core.Tests
         }
 
         [Test]
-        public void 確定キーはバッファが空なら送信先の表示の消去を要求する()
+        public void 確定キーはバッファが空なら空の確定を要求する()
         {
             var rig = new Rig();
             rig.VowelFunction(VowelFunctionCells.Commit);
-            Assert.AreEqual(1, rig.Effects.ClearCount);
+            Assert.AreEqual(1, rig.Effects.EmptyCommitCount);
             Assert.AreEqual(0, rig.Effects.Sends.Count);
             Assert.AreEqual(1, rig.Effects.CountHaptics(HapticKind.Input));
             Assert.AreEqual(0, rig.Effects.CountHaptics(HapticKind.Invalid));
         }
 
         [Test]
-        public void 表示を消せない送信先ならバッファが空の確定キーは振動で知らせる()
+        public void 空の確定が実行されなければ振動で知らせる()
         {
             var rig = new Rig();
-            rig.Effects.ClearSucceeds = false;
+            rig.Effects.EmptyCommitSucceeds = false;
             rig.VowelFunction(VowelFunctionCells.Commit);
-            Assert.AreEqual(1, rig.Effects.ClearCount);
+            Assert.AreEqual(1, rig.Effects.EmptyCommitCount);
             Assert.AreEqual(1, rig.Effects.CountHaptics(HapticKind.Invalid));
             Assert.AreEqual(0, rig.Effects.CountHaptics(HapticKind.Input));
         }
 
         [Test]
-        public void バッファが空でなければ確定キーで表示の消去を要求しない()
+        public void バッファが空でなければ確定キーで空の確定を要求しない()
         {
             var rig = new Rig();
             rig.Type(0, StickDirection.Center);
             rig.VowelFunction(VowelFunctionCells.Commit);
             rig.VowelFunction(VowelFunctionCells.Commit);
             CollectionAssert.AreEqual(new[] { "あ" }, rig.Effects.Sends);
-            Assert.AreEqual(0, rig.Effects.ClearCount);
+            Assert.AreEqual(0, rig.Effects.EmptyCommitCount);
+        }
+
+        [Test]
+        public void 空の確定に成功するとそれまでの通知が消える()
+        {
+            var rig = new Rig();
+            rig.Session.SetNotice("通知");
+            int version = rig.Session.ViewVersion;
+            rig.VowelFunction(VowelFunctionCells.Commit);
+            Assert.AreEqual(1, rig.Effects.EmptyCommitCount);
+            Assert.AreEqual(string.Empty, rig.Session.Notice);
+            Assert.Greater(rig.Session.ViewVersion, version);
+        }
+
+        [Test]
+        public void 空の確定に失敗したときにAppが出した通知は残る()
+        {
+            var rig = new Rig();
+            rig.Effects.EmptyCommitSucceeds = false;
+            rig.Effects.EmptyCommitHook = () => rig.Session.SetNotice("失敗の理由");
+            rig.VowelFunction(VowelFunctionCells.Commit);
+            Assert.AreEqual("失敗の理由", rig.Session.Notice);
+            Assert.AreEqual(1, rig.Effects.CountHaptics(HapticKind.Invalid));
         }
 
         [Test]
@@ -554,7 +577,7 @@ namespace VRime.Core.Tests
         {
             var rig = new Rig();
             rig.Session.SetNotice("通知");
-            rig.Effects.ClearSucceeds = false;
+            rig.Effects.EmptyCommitSucceeds = false;
             rig.VowelFunction(VowelFunctionCells.Commit);
             Assert.AreEqual(1, rig.Effects.CountHaptics(HapticKind.Invalid));
             Assert.AreEqual("通知", rig.Session.Notice);

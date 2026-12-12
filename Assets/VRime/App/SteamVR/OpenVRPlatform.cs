@@ -37,19 +37,20 @@ namespace VRime.App.SteamVR
         /// <param name="renderTarget">キーボードの描画先。描画されるたびに、そのテクスチャをオーバーレイへ渡す。</param>
         /// <param name="settingsRenderTarget">設定画面の描画先。描画されるたびに、そのテクスチャをダッシュボードのタブへ渡す。</param>
         /// <param name="settingsPointer">設定画面へのレーザーの操作の渡し先。</param>
-        /// <param name="overlayPlacement">キーボードの位置からオーバーレイの変換を求めるもの。</param>
         /// <param name="placement">キーボードのオーバーレイの最初の位置。</param>
+        /// <param name="boardOpacity">キーボードのオーバーレイの最初の不透明度（0〜1）。</param>
         /// <param name="registerApplication">
         /// 本アプリを SteamVR に登録するか。登録には、このプロセスの exe のパスを書く。エディターではエディター自体が登録されるため false にする。
         /// </param>
         public OpenVRPlatform(OverlayRenderTarget renderTarget, OverlayRenderTarget settingsRenderTarget,
-            ISettingsPointer settingsPointer, OverlayPlacement overlayPlacement, KeyboardPlacement placement, bool registerApplication)
+            ISettingsPointer settingsPointer, KeyboardPlacement placement, float boardOpacity, bool registerApplication)
         {
             _renderTarget = renderTarget != null ? renderTarget : throw new ArgumentNullException(nameof(renderTarget));
             _settingsRenderTarget = settingsRenderTarget != null ? settingsRenderTarget : throw new ArgumentNullException(nameof(settingsRenderTarget));
             if (settingsPointer == null) throw new ArgumentNullException(nameof(settingsPointer));
-            if (overlayPlacement == null) throw new ArgumentNullException(nameof(overlayPlacement));
             if (placement == null) throw new ArgumentNullException(nameof(placement));
+            if (!(boardOpacity >= 0f && boardOpacity <= 1f))
+                throw new ArgumentOutOfRangeException(nameof(boardOpacity), boardOpacity, "0〜1 である必要があります。");
 
             string actionManifest = Path.Combine(Application.streamingAssetsPath, ActionManifestRelativePath);
             string applicationManifest = registerApplication ? WriteApplicationManifest(actionManifest) : null;
@@ -59,7 +60,7 @@ namespace VRime.App.SteamVR
                 var actions = new OpenVRActions();
                 _controller = new OpenVRControllerSource(actions);
                 _haptics = new OpenVRHapticOutput(actions);
-                _overlay = new KeyboardOverlay(renderTarget.Texture, overlayPlacement, placement);
+                _overlay = new KeyboardOverlay(renderTarget.Texture, placement, boardOpacity);
                 _settingsOverlay = new SettingsDashboardOverlay(settingsRenderTarget.Texture, settingsPointer);
                 _runtime.QuitRequested += OnRuntimeQuitRequested;
                 _renderTarget.Rendered += OnRendered;
@@ -135,6 +136,12 @@ namespace VRime.App.SteamVR
         {
             ThrowIfDisposed();
             _overlay.SetPlacement(placement);
+        }
+
+        public void SetBoardOpacity(float opacity)
+        {
+            ThrowIfDisposed();
+            _overlay.SetOpacity(opacity);
         }
 
         /// <summary>

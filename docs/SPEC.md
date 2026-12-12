@@ -4,7 +4,7 @@ VRime の機能・入出力・振る舞い・制約を扱う。本書は全体�
 
 | 文書 | 内容 |
 |---|---|
-| [spec/keyboard.md](spec/keyboard.md) | キーボードの表示位置・開閉・コントローラー入力の横取り・ダッシュボードとの共存 |
+| [spec/keyboard.md](spec/keyboard.md) | キーボードの表示位置・不透明度・開閉・コントローラー入力の横取り・ダッシュボードとの共存 |
 | [spec/grip-input.md](spec/grip-input.md) | グリップ入力（表示・操作・入力モード・機能レイヤー・振動）とコントローラーの割り当て |
 | [spec/conversion.md](spec/conversion.md) | かな漢字変換（Google API・同意・候補欄・エラー時の扱い） |
 | [spec/output.md](spec/output.md) | 入力バッファと送信（送信先の振り分け・クリップボード・VRChat の OSC） |

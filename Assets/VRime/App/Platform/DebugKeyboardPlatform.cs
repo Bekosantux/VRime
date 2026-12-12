@@ -63,6 +63,12 @@ namespace VRime.App.Platform
             if (placement == null) throw new ArgumentNullException(nameof(placement));
         }
 
+        public void SetBoardOpacity(float opacity)
+        {
+            if (!(opacity >= 0f && opacity <= 1f))
+                throw new ArgumentOutOfRangeException(nameof(opacity), opacity, "0〜1 である必要があります。");
+        }
+
         public void Dispose()
         {
         }

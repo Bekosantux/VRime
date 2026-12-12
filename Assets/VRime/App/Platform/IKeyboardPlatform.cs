@@ -58,5 +58,8 @@ namespace VRime.App.Platform
 
         /// <summary>キーボードのオーバーレイの位置・傾き・大きさを変える。</summary>
         void SetPlacement(KeyboardPlacement placement);
+
+        /// <summary>キーボードのオーバーレイ全体の不透明度（0〜1）を変える。</summary>
+        void SetBoardOpacity(float opacity);
     }
 }

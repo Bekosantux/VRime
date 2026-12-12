@@ -4,7 +4,7 @@
 
 ## シーンの uGUI
 
-- `Assets/VRime/Scenes/Main.unity` を Build Settings の先頭に登録している。描画先は `KeyboardOverlay`（キャンバス 1024×1024）と `SettingsOverlay`（1280×872）の 2つ。
+- `Assets/VRime/Scenes/Main.unity` を Build Settings の先頭に登録している。描画先は `KeyboardOverlay`（キャンバス 1024×680）と `SettingsOverlay`（1280×872）の 2つ。
 - キャンバスの大きさがテクスチャのピクセル数になるため、拡大率は 1 のままにする。キーボードは既定の幅 0.45m で、1px が約 0.44mm になる。
 - 2つの描画先は互いに離して置く（エディターで重ならないようにするため。描画はレイヤーで分かれる）。
 - 描画先の下のオブジェクトは、すべて描画先のレイヤー（`VRimeKeyboard` / `VRimeSettings`）に置く。部品を足すときもレイヤーを合わせる（違えば起動時の検証で例外）。
@@ -13,6 +13,7 @@
   - 設定画面: `SettingsButton`・`SettingsRow`（［−］［＋］は `SettingsButton` の入れ子）・`SettingsToggleRow`・`SettingsTab`・`SettingsDropdownOption`
   - 構造・大きさ・フォントなど共通のものはプレハブで変え、位置・`_key`・項目名などの個別の値はインスタンスのオーバーライドに持つ。
   - プレハブの `_key` は空で、キーを設定しないインスタンスは起動時の検証で例外になる。プレハブの文字と色は仮のもの。
+- キーボードの階層: `CandidateArea` は `GripPanels` と同じ矩形に重ねて `Board` より後に配置し、エディターで入力時の配置を確認できるよう、シーン上では非アクティブにして保存する。
 - 設定画面の階層:
   - タブ・「既定に戻す」（`SettingsView._reset`）・「アプリを終了」（`SettingsView._quit`）は、ページを隠しても見えるよう、ページの外（キャンバスの直下）に置く。
   - ページ（`SettingsPage`）どうしは同じ場所に重ね、`SettingsView._pages` に `SettingsCatalog` のカテゴリと同じ順で並べる。

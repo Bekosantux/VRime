@@ -246,7 +246,7 @@ namespace VRime.App
             _chatbox = new VRChatChatbox(appSettings);
             // 時刻は Update と同じく Time.timeScale に影響されないものを使う。
             _desktop = new DesktopTextSender(() => Time.realtimeSinceStartupAsDouble);
-            _router = TextOutputRouter.Create(appSettings, _chatbox, _desktop, _monitor);
+            _router = TextOutputRouter.Create(_chatbox, _desktop, _monitor, () => _settingsForm.Settings.Desktop.SendEnterOnEmptyCommit);
 
             // 環境の作成は、描画先が揃ったあとに行う。OpenVR の初期化に失敗した場合は例外にする（別の環境へは切り替えない）。
             _platform = CreatePlatform();
@@ -256,7 +256,7 @@ namespace VRime.App
 #if UNITY_EDITOR
             var debugPlatform = _platform as DebugKeyboardPlatform;
             _preview = new KeyboardPreview(_session, _platform, _keyboardTarget.Texture, _settingsTarget.Texture,
-                debugPlatform?.DebugHaptics, debugPlatform != null ? _settingsForm : null);
+                () => _settingsForm.Settings.BoardOpacity, debugPlatform?.DebugHaptics, debugPlatform != null ? _settingsForm : null);
 #endif
 
             _settingsForm.QuitRequested += OnQuitRequested;
@@ -317,10 +317,9 @@ namespace VRime.App
 
         OpenVRPlatform CreateOpenVRPlatform()
         {
-            var overlayPlacement = new OverlayPlacement(_keyboardView.BoardCenterOffset);
             // エディターではエディター自体が SteamVR に登録されてしまうため、登録はビルドだけで行う。
-            return new OpenVRPlatform(_keyboardTarget, _settingsTarget, _settingsForm, overlayPlacement, _settingsForm.Settings.Placement,
-                registerApplication: !Application.isEditor);
+            return new OpenVRPlatform(_keyboardTarget, _settingsTarget, _settingsForm, _settingsForm.Settings.Placement,
+                _settingsForm.Settings.BoardOpacity, registerApplication: !Application.isEditor);
         }
 
         void Update()
@@ -484,6 +483,7 @@ namespace VRime.App
         {
             _session.ApplySettings(settings.ToKeyboardSettings());
             _platform.SetPlacement(settings.Placement);
+            _platform.SetBoardOpacity(settings.BoardOpacity);
             // 再描画は、各ビューがテーマのバージョンの変化を見て行う。
             _theme.Set(_themes.Get(settings.Theme));
         }
@@ -543,9 +543,12 @@ namespace VRime.App
             return result.Success;
         }
 
-        bool IKeyboardEffects.OnClearRequested()
+        bool IKeyboardEffects.OnEmptyCommitRequested()
         {
-            return _router.Clear();
+            // 送信先が対象外のときは通知しない（送信の失敗ではないため）。
+            if (!_router.TryCommitEmpty(out OutputResult result)) return false;
+            if (!result.Success) _session.SetNotice(result.Notice);
+            return result.Success;
         }
     }
 }

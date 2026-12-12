@@ -42,7 +42,7 @@ VRime.Editor  ──→  VRime.App  ──→  VRime.Core
 | `Valve.OpenVR` | `Assets/VRime/ThirdParty/OpenVR/` | Valve 配布の `openvr_api.cs` をそのまま置く |
 | `VRime.Editor` | `Assets/VRime/Editor/` | エディター専用の開発用ツールとビルド |
 
-- Core は App を参照しない。Core から外部への作用（開閉・振動・変換の要求・送信と表示の消去の要求）は、`IKeyboardEffects` で App に通知
+- Core は App を参照しない。Core から外部への作用（開閉・振動・変換の要求・送信の要求・入力バッファが空のときの確定の要求）は、`IKeyboardEffects` で App に通知
 - Core は時刻・スティックの傾き・押下状態をすべて引数で受け取り、時計や入力の API に依存しない。そのため、テストでは時間の経過と操作の列を固定の値で再現できる
 - App は Win32 や OpenVR を呼び出す処理を境界（`IKeyboardPlatform`・`IControllerSource`・`IForegroundWindowSource` など）の背後に隠し、振り分けや判定の規則を、境界を差し替えてテストできるようにする
 
@@ -117,7 +117,7 @@ App ──Tick(ControllerFrame, 時刻)──→ KeyboardSession ──IKeyboard
 - `Awake` と `Start` は `RunStartupStep` を通し、例外で終われば `enabled = false` にする（毎フレームの例外を防ぐ）。ビルドではその例外をログに残して `ErrorDialog` で示し、閉じたら終了する。エディターでは例外をそのまま送出する
 - `Awake` の順序:
   1. ビルドでは `SingleInstanceLock` を取得する。取得できなければ（起動済みのプロセスがあれば）何も作らずに終了する。
-  2. 設定を読み（`SettingsStore.Load`）、Core の設定・オーバーレイの最初の位置・表示のテーマ（`ActiveTheme`）を作る。
+  2. 設定を読み（`SettingsStore.Load`）、Core の設定・オーバーレイの最初の位置と不透明度・表示のテーマ（`ActiveTheme`）を作る。
   3. シーンの構成を `ValidateScene()` で検証し（誤りは場所を示す例外）、環境・ビュー・出力などの部品を組み立てる。
   4. ビルドでは `TrayIcon` と `DesktopSettingsWindow` を作る。ウィンドウを隠した後も設定を開けて終了できるよう、トレイのアイコンは隠す前に置く。
 - `Start`: 設定に従って `VRChatWindow.Focus` を呼び、ビルドでは `PlayerWindow.Hide` でウィンドウを隠す。
@@ -177,7 +177,6 @@ App ──Tick(ControllerFrame, 時刻)──→ KeyboardSession ──IKeyboard
 - `SetOverlayTexture` は Unity のレンダースレッドで呼ぶ（`OverlayTextureSubmitter`）。呼び出したスレッドで D3D11 のイミディエイトコンテキストを使ってコピーするため、メインスレッドから呼ぶとレンダースレッドとの同時使用になり、GPU ドライバー内でクラッシュした。
 - D3D11 の RenderTexture は上下が逆になるため、`SetOverlayTextureBounds` で `vMin=1, vMax=0` を指定する（`OverlayTextures`）。ダッシュボードのマウスの座標もこの範囲を通して求められるため、上が 0・下向きが正で届き、そのまま設定画面の座標になる。
 - 色空間は Gamma を指定する。リニア色空間のプロジェクトの RenderTexture は sRGB 形式で、バイト列が符号化済みのため。
-- キーボードの位置の基準はボードの中心で、テクスチャの中心とのずれはシーンのボードの配置から求める（`KeyboardView.BoardCenterOffset` → `OverlayPlacement`）。
 
 ## 色のテーマ
 
@@ -192,6 +191,6 @@ App ──Tick(ControllerFrame, 時刻)──→ KeyboardSession ──IKeyboard
   - ダッシュボードのタブのレーザー: `SettingsDashboardOverlay.Update`（`BeginFrame` の中）
   - デスクトップの設定ウィンドウのマウス（ビルド）: `DesktopSettingsWindow`（`OnGUI` の中）
   - エディターの確認表示のマウス（開発用の環境）: `KeyboardPreview`（`OnGUI` の中）
-- `SettingsForm.Changed` で `KeyboardSession.ApplySettings` と `IKeyboardPlatform.SetPlacement` を呼び（入力中の文字の表示は毎フレーム `SettingsForm.Settings` を読む）、`Committed` で保存する。
+- `SettingsForm.Changed` で `KeyboardSession.ApplySettings`・`IKeyboardPlatform.SetPlacement`・`IKeyboardPlatform.SetBoardOpacity` を呼び（入力中の文字の表示は毎フレーム `SettingsForm.Settings` を読む）、`Committed` で保存する。
 - 保存の失敗（`IOException` / `UnauthorizedAccessException`）は `SettingsForm.SetNotice` で画面に出し、次に保存できたら読み込み時の通知に戻す。
 - データの保存先（`%AppData%\VRime`）は `AppInfo.DataDirectory` で揃える。

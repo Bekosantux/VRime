@@ -263,6 +263,8 @@ namespace VRime.App.Settings
             {
                 ChoiceSettingItem.Create("theme", new[] { (ColorTheme.Lime, "ライム"), (ColorTheme.Dark, "ダーク") },
                     s => s.Theme, (s, v) => s.WithTheme(v)),
+                new NumberSettingItem("boardOpacity", UserSettings.BoardOpacityRange,
+                    s => s.BoardOpacity, (s, v) => s.WithBoardOpacity(v), Percent),
                 new NumberSettingItem("downMeters", KeyboardPlacement.DownRange,
                     s => s.Placement.DownMeters, (s, v) => s.WithPlacement(s.Placement.WithDown(v)), Centimeters),
                 new NumberSettingItem("forwardMeters", KeyboardPlacement.ForwardRange,
@@ -292,6 +294,8 @@ namespace VRime.App.Settings
                 new ToggleSettingItem("resetPasteModeAfterSend",
                     s => s.VRChat.ResetPasteModeAfterSend, (s, v) => s.WithVRChat(s.VRChat.WithResetPasteModeAfterSend(v))),
                 AutoLaunch,
+                new ToggleSettingItem("sendEnterOnEmptyCommit",
+                    s => s.Desktop.SendEnterOnEmptyCommit, (s, v) => s.WithDesktop(s.Desktop.WithSendEnterOnEmptyCommit(v))),
             }),
             new SettingsCategory("privacy", new SettingItem[]
             {

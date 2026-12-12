@@ -21,13 +21,17 @@ namespace VRime.App.Output
 
     public interface IDesktopOutput
     {
-        DesktopSendResult Send(ForegroundWindowInfo target, string text, bool pressEnter);
+        DesktopSendResult Send(ForegroundWindowInfo target, string text);
+
+        /// <summary>Enter キーを送る。クリップボードは使わないため、<see cref="DesktopSendResult.ClipboardBusy"/> は返さない。</summary>
+        DesktopSendResult SendEnter(ForegroundWindowInfo target);
     }
 
     /// <summary>
     /// 前面ウィンドウへ、クリップボードに置いた文字列を Ctrl+V で貼り付けて送る（docs/spec/output.md「デスクトップのアプリ」）。
     /// 文字をキー入力として送ると、送信先の IME がオンのときに未確定の文字として取り込まれ、アプリによっては順序も崩れるため、
     /// IME を通らない貼り付けを使う。
+    /// 入力バッファが空のときの確定では、Enter キーだけを送る（docs/spec/output.md「入力が空の確定での Enter」）。
     /// 元のクリップボードの内容は退避し、一定時間の後に <see cref="Update"/> で戻す。メインスレッド専用。
     /// </summary>
     public sealed class DesktopTextSender : IDesktopOutput, IDisposable
@@ -56,7 +60,7 @@ namespace VRime.App.Output
         /// <summary>元のクリップボードの内容を戻すのを待っているか。</summary>
         public bool IsRestorePending => _restore.HasPending;
 
-        public DesktopSendResult Send(ForegroundWindowInfo target, string text, bool pressEnter)
+        public DesktopSendResult Send(ForegroundWindowInfo target, string text)
         {
             if (target == null) throw new ArgumentNullException(nameof(target));
             if (string.IsNullOrEmpty(text)) throw new ArgumentException("送信する文字列が空です。", nameof(text));
@@ -79,9 +83,22 @@ namespace VRime.App.Output
             // シーケンス番号は閉じた後に読む。開いている間の書き込みで増えた後の値を、書き込んだときの値とする。
             _restore.Arm(snapshot, ClipboardAccess.SequenceNumber, _clock());
 
-            Win32.INPUT[] inputs = BuildPasteInputs(pressEnter);
-            uint sent = Win32.SendInput((uint)inputs.Length, inputs, Marshal.SizeOf<Win32.INPUT>());
-            return sent == (uint)inputs.Length ? DesktopSendResult.Sent : DesktopSendResult.Failed;
+            return SendKeys(
+                Key(Win32.VK_CONTROL, 0),
+                Key(Win32.VK_V, 0),
+                Key(Win32.VK_V, Win32.KEYEVENTF_KEYUP),
+                Key(Win32.VK_CONTROL, Win32.KEYEVENTF_KEYUP));
+        }
+
+        public DesktopSendResult SendEnter(ForegroundWindowInfo target)
+        {
+            if (target == null) throw new ArgumentNullException(nameof(target));
+
+            if (IsUnreachable(target.ProcessId)) return DesktopSendResult.TargetElevated;
+
+            return SendKeys(
+                Key(Win32.VK_RETURN, 0),
+                Key(Win32.VK_RETURN, Win32.KEYEVENTF_KEYUP));
         }
 
         // 書き込みの途中で失敗すると、空にした後で利用者の内容が失われるため、退避した内容を戻してから例外を送出する。
@@ -173,19 +190,10 @@ namespace VRime.App.Output
             }
         }
 
-        static Win32.INPUT[] BuildPasteInputs(bool pressEnter)
+        static DesktopSendResult SendKeys(params Win32.INPUT[] inputs)
         {
-            var inputs = new Win32.INPUT[pressEnter ? 6 : 4];
-            inputs[0] = Key(Win32.VK_CONTROL, 0);
-            inputs[1] = Key(Win32.VK_V, 0);
-            inputs[2] = Key(Win32.VK_V, Win32.KEYEVENTF_KEYUP);
-            inputs[3] = Key(Win32.VK_CONTROL, Win32.KEYEVENTF_KEYUP);
-            if (pressEnter)
-            {
-                inputs[4] = Key(Win32.VK_RETURN, 0);
-                inputs[5] = Key(Win32.VK_RETURN, Win32.KEYEVENTF_KEYUP);
-            }
-            return inputs;
+            uint sent = Win32.SendInput((uint)inputs.Length, inputs, Marshal.SizeOf<Win32.INPUT>());
+            return sent == (uint)inputs.Length ? DesktopSendResult.Sent : DesktopSendResult.Failed;
         }
 
         // スキャンコードを読むアプリがあるため、仮想キーと合わせて送る。

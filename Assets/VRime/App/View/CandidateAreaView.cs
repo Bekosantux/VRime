@@ -10,17 +10,21 @@ namespace VRime.App.View
 {
     /// <summary>
     /// 候補欄（docs/spec/conversion.md「候補欄」）。変換の応答待ち・変換中のみ表示する。
-    /// 文節を横に並べて選択中を強調し、選択中の文節の下にその候補を縦に並べる。文節の並びは下端を入力欄の直上にそろえる。
+    /// 文節を横に並べて選択中を強調し、選択中の文節の下にその候補を縦に並べる。文節の並びは候補欄の左上を基準に置き、候補は下へ伸ばす。
     /// 文節が表示の範囲の幅を超えるときは、選択中の文節が見える位置まで横にずらす。
-    /// 変換に失敗して代わりの候補を出しているときは、その理由を文節の並びのすぐ上のバナーに表示する。
+    /// 変換に失敗して代わりの候補を出しているときは、その理由を文節の並びの位置にバナーで表示し、文節の並びはバナーの下へずらす。
     /// 文節の列は、シーンに置いたテンプレート（<see cref="_columnTemplate"/>）を必要な数だけ複製する。テンプレート自身は表示しない。
+    /// シーンでは非表示にして保存するため、<see cref="Initialize"/> は非表示のまま呼ばれる。初期化では矩形だけを読み、文字の幅は表示してから測る。
     /// </summary>
     public sealed class CandidateAreaView : MonoBehaviour
     {
+        static readonly Vector2 TopLeft = new Vector2(0f, 1f);
+
         [Tooltip("変換の応答待ちに表示するもの。")]
         [SerializeField] GameObject _waiting;
 
-        [Tooltip("変換に失敗したときのバナー。候補欄の直下に置く。位置と幅はこのビューが決める（高さはシーンの値を使う）。")]
+        [Tooltip("変換に失敗したときのバナー。候補欄の直下に置く。位置と幅はこのビューが決める（高さはシーンの値を使う）。" +
+                 "表示する間は、文節の並びをバナーの高さと _bannerGap の分だけ下へずらす。")]
         [SerializeField] RectTransform _banner;
 
         [Tooltip("バナーの文字。_banner の子で、左右に余白を空けてバナーいっぱいに広げる（その余白をバナーの幅に足す）。")]
@@ -29,7 +33,7 @@ namespace VRime.App.View
         [Tooltip("文節の並びを表示する範囲。候補欄いっぱいに広げ、はみ出した部分は隠す。")]
         [SerializeField] RectTransform _viewport;
 
-        [Tooltip("文節の列を横に並べるもの（HorizontalLayoutGroup と ContentSizeFitter）。_viewport の直下に置き、左下を基準にする。" +
+        [Tooltip("文節の列を横に並べるもの（HorizontalLayoutGroup と ContentSizeFitter）。_viewport の直下に置き、左上を基準にする。" +
                  "シーンでの位置が、ずらしていないときの位置になる。その左の余白と同じ幅を右にも空け、間を文節を表示する幅とする。")]
         [SerializeField] RectTransform _row;
 
@@ -60,8 +64,8 @@ namespace VRime.App.View
             if (_viewport.parent != transform || _viewport.anchorMin != Vector2.zero || _viewport.anchorMax != Vector2.one
                 || _viewport.offsetMin != Vector2.zero || _viewport.offsetMax != Vector2.zero)
                 throw new InvalidOperationException(SceneChecks.PathOf(_viewport) + " は " + SceneChecks.PathOf(transform) + " の直下に、いっぱいに広げて置く必要があります。");
-            if (_row.anchorMin != Vector2.zero || _row.anchorMax != Vector2.zero || _row.pivot != Vector2.zero)
-                throw new InvalidOperationException(SceneChecks.PathOf(_row) + " のアンカーとピボットは左下（0, 0）にする必要があります。");
+            if (_row.anchorMin != TopLeft || _row.anchorMax != TopLeft || _row.pivot != TopLeft)
+                throw new InvalidOperationException(SceneChecks.PathOf(_row) + " のアンカーとピボットは左上（0, 1）にする必要があります。");
             if (_row.parent != _viewport)
                 throw new InvalidOperationException(SceneChecks.PathOf(_row) + " は " + SceneChecks.PathOf(_viewport) + " の直下に置く必要があります。");
             if (_columnTemplate.transform.parent != _row)
@@ -83,6 +87,8 @@ namespace VRime.App.View
             _visibleWidth = _viewport.rect.width - 2f * _rowOrigin.x;
             if (!(_rowOrigin.x >= 0f && _visibleWidth > 0f))
                 throw new InvalidOperationException(SceneChecks.PathOf(_row) + " の左の余白が負か、文節を表示する幅が残りません。");
+            if (!(_rowOrigin.y <= 0f))
+                throw new InvalidOperationException(SceneChecks.PathOf(_row) + " の上の余白が負です（" + SceneChecks.PathOf(_viewport) + " の上端より上に置かれています）。");
             RectTransform bannerTextRect = _bannerText.rectTransform;
             if (bannerTextRect.anchorMin != Vector2.zero || bannerTextRect.anchorMax != Vector2.one)
                 throw new InvalidOperationException(SceneChecks.PathOf(bannerTextRect) + " は " + SceneChecks.PathOf(_banner) + " いっぱいに広げる（アンカーを 0〜1 にする）必要があります。");
@@ -165,21 +171,20 @@ namespace VRime.App.View
             float left = selected.anchoredPosition.x - selected.pivot.x * selected.rect.width;
             float right = left + selected.rect.width;
             float scroll = Mathf.Clamp(right - _visibleWidth, 0f, left);
-            _row.anchoredPosition = new Vector2(_rowOrigin.x - scroll, _rowOrigin.y);
 
             bool failed = failureReason != null;
             SetActive(_banner.gameObject, failed);
-            if (failed) PlaceBanner("変換に失敗しました: " + failureReason);
+            float rowOffset = failed ? PlaceBanner("変換に失敗しました: " + failureReason) : 0f;
+            _row.anchoredPosition = new Vector2(_rowOrigin.x - scroll, _rowOrigin.y - rowOffset);
         }
 
-        // バナーは文節の並びの上端の _bannerGap 上に、文節の並びの左端（ずらしていないとき）にそろえて置く。
-        void PlaceBanner(string text)
+        // バナーを、ずらしていないときの文節の並びの左上に置く。文節の並びを下へずらす距離を返す。
+        float PlaceBanner(string text)
         {
-            var area = (RectTransform)transform;
             float width = TextFitting.Fit(_bannerText, text, _visibleWidth - _bannerPadding) + _bannerPadding;
             float height = _banner.rect.height;
-            float rowTop = area.rect.height - (_rowOrigin.y + _row.rect.height);
-            UiRects.Place(_banner, _rowOrigin.x, rowTop - _bannerGap - height, width, height);
+            UiRects.Place(_banner, _rowOrigin.x, -_rowOrigin.y, width, height);
+            return height + _bannerGap;
         }
 
         static void SetActive(GameObject go, bool active)

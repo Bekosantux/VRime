@@ -15,22 +15,13 @@ namespace VRime.App.Tests
     {
         const float Epsilon = 1e-4f;
 
-        // 1024px 四方のテクスチャで、ボードの中心が中心から 172px 下にある配置（シーンの既定の配置と同じ）。
-        const float BoardCenterOffset = 172f / 1024f;
-
-        static readonly OverlayPlacement Overlay = new OverlayPlacement(BoardCenterOffset);
-
         [Test]
         public void ボードの中心がHMD基準の指定位置に来る()
         {
             KeyboardPlacement placement = KeyboardPlacement.Default;
-            float[] matrix = Overlay.ComputeOverlayToHmd(placement);
+            float[] matrix = OverlayPlacement.ComputeOverlayToHmd(placement);
 
-            // テクスチャの中心からボードの中心までの、オーバーレイ面内の下向きの距離。
-            float down = BoardCenterOffset * placement.WidthMeters;
-            Assert.AreEqual(down, Overlay.BoardOffsetDownMeters(placement), Epsilon);
-
-            (float x, float y, float z) = OverlayPlacement.Transform(matrix, 0f, -down, 0f);
+            (float x, float y, float z) = OverlayPlacement.Transform(matrix, 0f, 0f, 0f);
             Assert.AreEqual(0f, x, Epsilon);
             Assert.AreEqual(-placement.DownMeters, y, Epsilon);
             Assert.AreEqual(-placement.ForwardMeters, z, Epsilon);
@@ -40,21 +31,12 @@ namespace VRime.App.Tests
         public void 左右の位置と傾きと幅を変えてもボードの中心が指定位置に来る()
         {
             var placement = new KeyboardPlacement(0.40f, 0.60f, -0.20f, 35f, 0.70f);
-            float[] matrix = Overlay.ComputeOverlayToHmd(placement);
-            float down = Overlay.BoardOffsetDownMeters(placement);
+            float[] matrix = OverlayPlacement.ComputeOverlayToHmd(placement);
 
-            (float x, float y, float z) = OverlayPlacement.Transform(matrix, 0f, -down, 0f);
+            (float x, float y, float z) = OverlayPlacement.Transform(matrix, 0f, 0f, 0f);
             Assert.AreEqual(-0.20f, x, Epsilon, "左へ 20cm");
             Assert.AreEqual(-0.40f, y, Epsilon);
             Assert.AreEqual(-0.60f, z, Epsilon);
-        }
-
-        [Test]
-        public void 幅に比例してボードの中心までの距離が変わる()
-        {
-            float narrow = Overlay.BoardOffsetDownMeters(KeyboardPlacement.Default.WithWidth(0.30f));
-            float wide = Overlay.BoardOffsetDownMeters(KeyboardPlacement.Default.WithWidth(0.60f));
-            Assert.AreEqual(narrow * 2f, wide, Epsilon);
         }
 
         [Test]
@@ -67,7 +49,7 @@ namespace VRime.App.Tests
         [Test]
         public void 傾き0ではボードがHMDの正面に垂直に立つ()
         {
-            float[] matrix = Overlay.ComputeOverlayToHmd(KeyboardPlacement.Default.WithTilt(0f));
+            float[] matrix = OverlayPlacement.ComputeOverlayToHmd(KeyboardPlacement.Default.WithTilt(0f));
             (float cx, float cy, float cz) = OverlayPlacement.Transform(matrix, 0f, 0f, 0f);
             (float nx, float ny, float nz) = OverlayPlacement.Transform(matrix, 0f, 0f, 1f);
             Assert.AreEqual(0f, nx - cx, Epsilon);
@@ -77,10 +59,9 @@ namespace VRime.App.Tests
 
         static float NormalToHmdAngle(KeyboardPlacement placement)
         {
-            float[] matrix = Overlay.ComputeOverlayToHmd(placement);
-            float down = Overlay.BoardOffsetDownMeters(placement);
-            (float cx, float cy, float cz) = OverlayPlacement.Transform(matrix, 0f, -down, 0f);
-            (float nx, float ny, float nz) = OverlayPlacement.Transform(matrix, 0f, -down, 1f);
+            float[] matrix = OverlayPlacement.ComputeOverlayToHmd(placement);
+            (float cx, float cy, float cz) = OverlayPlacement.Transform(matrix, 0f, 0f, 0f);
+            (float nx, float ny, float nz) = OverlayPlacement.Transform(matrix, 0f, 0f, 1f);
 
             // 法線（オーバーレイの +Z の回転後の向き）と、ボードの中心から HMD（原点）への向きの角度。
             float[] normal = { nx - cx, ny - cy, nz - cz };
@@ -97,7 +78,7 @@ namespace VRime.App.Tests
         [Test]
         public void 行列は右手系の回転と平行移動()
         {
-            float[] m = Overlay.ComputeOverlayToHmd(new KeyboardPlacement(0.1f, 1.0f, 0.3f, 50f, 0.5f));
+            float[] m = OverlayPlacement.ComputeOverlayToHmd(new KeyboardPlacement(0.1f, 1.0f, 0.3f, 50f, 0.5f));
             // 回転部分の直交性: 各列の長さが 1。
             for (int col = 0; col < 3; col++)
                 Assert.AreEqual(1f, m[col] * m[col] + m[4 + col] * m[4 + col] + m[8 + col] * m[8 + col], Epsilon);
@@ -106,14 +87,7 @@ namespace VRime.App.Tests
         [Test]
         public void 位置がないと例外()
         {
-            Assert.Throws<ArgumentNullException>(() => Overlay.ComputeOverlayToHmd(null));
-        }
-
-        [Test]
-        public void ボードの中心までの比が有限でないと例外()
-        {
-            Assert.Throws<ArgumentOutOfRangeException>(() => new OverlayPlacement(float.NaN));
-            Assert.Throws<ArgumentOutOfRangeException>(() => new OverlayPlacement(float.PositiveInfinity));
+            Assert.Throws<ArgumentNullException>(() => OverlayPlacement.ComputeOverlayToHmd(null));
         }
     }
 

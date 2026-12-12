@@ -17,7 +17,6 @@ namespace VRime.App.Tests
         {
             var settings = new AppSettings();
             Assert.IsTrue(settings.PlayChatboxNotificationSound);
-            Assert.IsFalse(settings.PressEnterAfterDesktopSend);
             Assert.AreEqual("127.0.0.1", settings.OscHost);
             Assert.AreEqual(9000, settings.OscPort);
         }
@@ -85,11 +84,15 @@ namespace VRime.App.Tests
         {
             public DesktopSendResult Result = DesktopSendResult.Sent;
             public readonly List<string> Sent = new List<string>();
-            public bool LastPressEnter;
-            public DesktopSendResult Send(ForegroundWindowInfo target, string text, bool pressEnter)
+            public readonly List<ForegroundWindowInfo> Enters = new List<ForegroundWindowInfo>();
+            public DesktopSendResult Send(ForegroundWindowInfo target, string text)
             {
                 Sent.Add(text);
-                LastPressEnter = pressEnter;
+                return Result;
+            }
+            public DesktopSendResult SendEnter(ForegroundWindowInfo target)
+            {
+                Enters.Add(target);
                 return Result;
             }
         }
@@ -101,11 +104,11 @@ namespace VRime.App.Tests
             return new ForegroundWindowInfo(new IntPtr(1), pid, name, display);
         }
 
-        static TextOutputRouter Router(AppSettings settings, FakeChatbox chatbox, FakeDesktop desktop, ForegroundWindowInfo window,
-            bool pasteMode = false)
+        static TextOutputRouter Router(FakeChatbox chatbox, FakeDesktop desktop, ForegroundWindowInfo window,
+            bool pasteMode = false, bool sendEnterOnEmptyCommit = true)
         {
             OutputTarget target = OutputTarget.Classify(window, OwnPid, pasteMode);
-            return new TextOutputRouter(settings, chatbox, desktop, () => target);
+            return new TextOutputRouter(chatbox, desktop, () => target, () => sendEnterOnEmptyCommit);
         }
 
         [Test]
@@ -113,34 +116,90 @@ namespace VRime.App.Tests
         {
             var chatbox = new FakeChatbox();
             var desktop = new FakeDesktop();
-            OutputResult result = Router(new AppSettings(), chatbox, desktop, Window(200, "vrchat")).Send("こんにちは");
+            OutputResult result = Router(chatbox, desktop, Window(200, "vrchat")).Send("こんにちは");
             Assert.IsTrue(result.Success);
             CollectionAssert.AreEqual(new[] { "こんにちは" }, chatbox.Sent);
             Assert.AreEqual(0, desktop.Sent.Count);
         }
 
         [Test]
-        public void VRChatが前面ならチャットボックスの表示を消せる()
+        public void VRChatが前面なら空の確定でチャットボックスの表示を消す()
         {
             var chatbox = new FakeChatbox();
             var desktop = new FakeDesktop();
-            Assert.IsTrue(Router(new AppSettings(), chatbox, desktop, Window(200, "vrchat")).Clear());
+            Assert.IsTrue(Router(chatbox, desktop, Window(200, "vrchat")).TryCommitEmpty(out OutputResult result));
+            Assert.IsTrue(result.Success);
             Assert.AreEqual(1, chatbox.ClearCount);
             Assert.AreEqual(0, chatbox.Sent.Count);
             Assert.AreEqual(0, desktop.Sent.Count);
+            Assert.AreEqual(0, desktop.Enters.Count);
         }
 
         [Test]
-        public void チャットボックス以外の送信先では表示を消さない()
+        public void VRChatが前面なら設定がオフでも空の確定でチャットボックスの表示を消す()
         {
             var chatbox = new FakeChatbox();
             var desktop = new FakeDesktop();
-            Assert.IsFalse(Router(new AppSettings(), chatbox, desktop, Window(200, "vrchat"), pasteMode: true).Clear(), "貼り付けモード");
-            Assert.IsFalse(Router(new AppSettings(), chatbox, desktop, Window(300, "notepad")).Clear(), "デスクトップのアプリ");
-            Assert.IsFalse(Router(new AppSettings(), chatbox, desktop, Window(OwnPid, "VRime")).Clear(), "本アプリ自身");
-            Assert.IsFalse(Router(new AppSettings(), chatbox, desktop, null).Clear(), "前面のウィンドウなし");
-            Assert.AreEqual(0, chatbox.ClearCount);
+            Assert.IsTrue(Router(chatbox, desktop, Window(200, "vrchat"), sendEnterOnEmptyCommit: false).TryCommitEmpty(out _));
+            Assert.AreEqual(1, chatbox.ClearCount);
+            Assert.AreEqual(0, desktop.Enters.Count);
+        }
+
+        [Test]
+        public void デスクトップのアプリには設定がオンなら空の確定でEnterを送る()
+        {
+            var chatbox = new FakeChatbox();
+            var desktop = new FakeDesktop();
+            ForegroundWindowInfo window = Window(300, "notepad");
+            Assert.IsTrue(Router(chatbox, desktop, window).TryCommitEmpty(out OutputResult result));
+            Assert.IsTrue(result.Success);
+            CollectionAssert.AreEqual(new[] { window }, desktop.Enters);
             Assert.AreEqual(0, desktop.Sent.Count);
+            Assert.AreEqual(0, chatbox.ClearCount);
+        }
+
+        [Test]
+        public void デスクトップのアプリには設定がオフなら空の確定で何もしない()
+        {
+            var chatbox = new FakeChatbox();
+            var desktop = new FakeDesktop();
+            Assert.IsFalse(Router(chatbox, desktop, Window(300, "notepad"), sendEnterOnEmptyCommit: false).TryCommitEmpty(out _));
+            Assert.AreEqual(0, desktop.Enters.Count);
+            Assert.AreEqual(0, chatbox.ClearCount);
+        }
+
+        [Test]
+        public void 空の確定でEnterを送れない管理者権限のウィンドウは失敗として通知する()
+        {
+            var desktop = new FakeDesktop { Result = DesktopSendResult.TargetElevated };
+            Assert.IsTrue(Router(new FakeChatbox(), desktop, Window(300, "taskmgr")).TryCommitEmpty(out OutputResult result));
+            Assert.IsFalse(result.Success);
+            Assert.AreEqual(OutputFailure.ElevatedWindow, result.Failure);
+            Assert.AreEqual("管理者権限のウィンドウには送信できません", result.Notice);
+        }
+
+        [Test]
+        public void 空の確定でEnterの送信APIが失敗したら失敗として通知する()
+        {
+            var desktop = new FakeDesktop { Result = DesktopSendResult.Failed };
+            Assert.IsTrue(Router(new FakeChatbox(), desktop, Window(300, "notepad")).TryCommitEmpty(out OutputResult result));
+            Assert.IsFalse(result.Success);
+            Assert.AreEqual(OutputFailure.SendFailed, result.Failure);
+            Assert.AreEqual("送信に失敗しました", result.Notice);
+        }
+
+        [Test]
+        public void 貼り付けモードのVRChat_本アプリ自身_なしでは空の確定で何もしない()
+        {
+            var chatbox = new FakeChatbox();
+            var desktop = new FakeDesktop();
+            Assert.IsFalse(Router(chatbox, desktop, Window(200, "vrchat"), pasteMode: true).TryCommitEmpty(out _), "貼り付けモード");
+            Assert.IsFalse(Router(chatbox, desktop, Window(OwnPid, "VRime")).TryCommitEmpty(out _), "本アプリ自身");
+            Assert.IsFalse(Router(chatbox, desktop, null).TryCommitEmpty(out _), "前面のウィンドウなし");
+            Assert.AreEqual(0, chatbox.ClearCount);
+            Assert.AreEqual(0, chatbox.Sent.Count);
+            Assert.AreEqual(0, desktop.Sent.Count);
+            Assert.AreEqual(0, desktop.Enters.Count);
         }
 
         [Test]
@@ -148,7 +207,7 @@ namespace VRime.App.Tests
         {
             var chatbox = new FakeChatbox();
             var desktop = new FakeDesktop();
-            OutputResult result = Router(new AppSettings(), chatbox, desktop, Window(200, "vrchat"), pasteMode: true).Send("ワールド");
+            OutputResult result = Router(chatbox, desktop, Window(200, "vrchat"), pasteMode: true).Send("ワールド");
             Assert.IsTrue(result.Success);
             CollectionAssert.AreEqual(new[] { "ワールド" }, desktop.Sent);
             Assert.AreEqual(0, chatbox.Sent.Count);
@@ -158,27 +217,27 @@ namespace VRime.App.Tests
         public void 貼り付けモードのVRChatでも管理者権限のウィンドウは失敗として通知する()
         {
             var desktop = new FakeDesktop { Result = DesktopSendResult.TargetElevated };
-            OutputResult result = Router(new AppSettings(), new FakeChatbox(), desktop, Window(200, "vrchat"), pasteMode: true).Send("a");
+            OutputResult result = Router(new FakeChatbox(), desktop, Window(200, "vrchat"), pasteMode: true).Send("a");
             Assert.IsFalse(result.Success);
             Assert.AreEqual(OutputFailure.ElevatedWindow, result.Failure);
         }
 
         [Test]
-        public void それ以外はデスクトップへ送り設定のEnterを渡す()
+        public void それ以外はデスクトップへ貼り付けで送りEnterは送らない()
         {
             var chatbox = new FakeChatbox();
             var desktop = new FakeDesktop();
-            var settings = new AppSettings { PressEnterAfterDesktopSend = true };
-            OutputResult result = Router(settings, chatbox, desktop, Window(200, "notepad", "メモ帳")).Send("a");
+            OutputResult result = Router(chatbox, desktop, Window(200, "notepad", "メモ帳")).Send("a");
             Assert.IsTrue(result.Success);
-            Assert.IsTrue(desktop.LastPressEnter);
+            CollectionAssert.AreEqual(new[] { "a" }, desktop.Sent);
+            Assert.AreEqual(0, desktop.Enters.Count);
             Assert.AreEqual(0, chatbox.Sent.Count);
         }
 
         [Test]
         public void 成功の結果は通知を持たない()
         {
-            OutputResult result = Router(new AppSettings(), new FakeChatbox(), new FakeDesktop(), Window(200, "notepad")).Send("a");
+            OutputResult result = Router(new FakeChatbox(), new FakeDesktop(), Window(200, "notepad")).Send("a");
             Assert.IsTrue(result.Success);
             Assert.Throws<InvalidOperationException>(() => _ = result.Notice);
         }
@@ -186,7 +245,7 @@ namespace VRime.App.Tests
         [Test]
         public void プロセス名が不明でも送れる()
         {
-            OutputResult result = Router(new AppSettings(), new FakeChatbox(), new FakeDesktop(), Window(200, null)).Send("a");
+            OutputResult result = Router(new FakeChatbox(), new FakeDesktop(), Window(200, null)).Send("a");
             Assert.IsTrue(result.Success);
         }
 
@@ -195,7 +254,7 @@ namespace VRime.App.Tests
         {
             var chatbox = new FakeChatbox();
             var desktop = new FakeDesktop();
-            OutputResult result = Router(new AppSettings(), chatbox, desktop, Window(OwnPid, "Unity")).Send("a");
+            OutputResult result = Router(chatbox, desktop, Window(OwnPid, "Unity")).Send("a");
             Assert.AreEqual(OutputFailure.OwnWindow, result.Failure);
             Assert.AreEqual(0, desktop.Sent.Count);
             Assert.AreEqual(0, chatbox.Sent.Count);
@@ -205,7 +264,7 @@ namespace VRime.App.Tests
         public void 前面のウィンドウがなければ送らない()
         {
             var desktop = new FakeDesktop();
-            OutputResult result = Router(new AppSettings(), new FakeChatbox(), desktop, null).Send("a");
+            OutputResult result = Router(new FakeChatbox(), desktop, null).Send("a");
             Assert.AreEqual(OutputFailure.NoWindow, result.Failure);
             Assert.AreEqual(0, desktop.Sent.Count);
         }
@@ -214,7 +273,7 @@ namespace VRime.App.Tests
         public void 管理者権限のウィンドウは失敗として通知する()
         {
             var desktop = new FakeDesktop { Result = DesktopSendResult.TargetElevated };
-            OutputResult result = Router(new AppSettings(), new FakeChatbox(), desktop, Window(200, "taskmgr")).Send("a");
+            OutputResult result = Router(new FakeChatbox(), desktop, Window(200, "taskmgr")).Send("a");
             Assert.IsFalse(result.Success);
             Assert.AreEqual(OutputFailure.ElevatedWindow, result.Failure);
         }
@@ -223,7 +282,7 @@ namespace VRime.App.Tests
         public void 送信APIの失敗は失敗として通知する()
         {
             var desktop = new FakeDesktop { Result = DesktopSendResult.Failed };
-            OutputResult result = Router(new AppSettings(), new FakeChatbox(), desktop, Window(200, "notepad")).Send("a");
+            OutputResult result = Router(new FakeChatbox(), desktop, Window(200, "notepad")).Send("a");
             Assert.AreEqual(OutputFailure.SendFailed, result.Failure);
         }
 
@@ -231,7 +290,7 @@ namespace VRime.App.Tests
         public void クリップボードが使用中なら失敗として通知する()
         {
             var desktop = new FakeDesktop { Result = DesktopSendResult.ClipboardBusy };
-            OutputResult result = Router(new AppSettings(), new FakeChatbox(), desktop, Window(200, "notepad")).Send("a");
+            OutputResult result = Router(new FakeChatbox(), desktop, Window(200, "notepad")).Send("a");
             Assert.IsFalse(result.Success);
             Assert.AreEqual(OutputFailure.ClipboardBusy, result.Failure);
         }
@@ -243,7 +302,7 @@ namespace VRime.App.Tests
             foreach (DesktopSendResult r in Enum.GetValues(typeof(DesktopSendResult)))
             {
                 var desktop = new FakeDesktop { Result = r };
-                OutputResult result = Router(new AppSettings(), new FakeChatbox(), desktop, Window(200, "notepad")).Send(secret);
+                OutputResult result = Router(new FakeChatbox(), desktop, Window(200, "notepad")).Send(secret);
                 if (!result.Success) StringAssert.DoesNotContain(secret, result.Notice);
             }
         }
@@ -251,8 +310,14 @@ namespace VRime.App.Tests
         [Test]
         public void 空の文字列は例外()
         {
-            var router = Router(new AppSettings(), new FakeChatbox(), new FakeDesktop(), Window(200, "notepad"));
+            var router = Router(new FakeChatbox(), new FakeDesktop(), Window(200, "notepad"));
             Assert.Throws<ArgumentException>(() => router.Send(""));
+        }
+
+        [Test]
+        public void 空の確定の設定の読み出しがnullなら例外()
+        {
+            Assert.Throws<ArgumentNullException>(() => new TextOutputRouter(new FakeChatbox(), new FakeDesktop(), () => OutputTarget.None, null));
         }
     }
 

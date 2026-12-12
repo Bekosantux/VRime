@@ -25,20 +25,23 @@ namespace VRime.App.View
         readonly IKeyboardPlatform _platform;
         readonly RenderTexture _texture;
         readonly RenderTexture _settingsTexture;
+        readonly Func<float> _getBoardOpacity;
         readonly DebugHapticOutput _haptics;
         readonly SettingsMouseInput _settingsMouse;
         GUIStyle _label;
         GUIStyle _closed;
 
+        /// <param name="getBoardOpacity">ボードの不透明度（0〜1）を返す関数。</param>
         /// <param name="haptics">開発用の振動の出力先。OpenVR のとき（実機が振動する）は null。</param>
         /// <param name="settingsPointer">設定画面へのマウスの操作の渡し先。OpenVR のとき（レーザーで操作する）は null。</param>
         public KeyboardPreview(KeyboardSession session, IKeyboardPlatform platform, RenderTexture texture, RenderTexture settingsTexture,
-            DebugHapticOutput haptics, ISettingsPointer settingsPointer)
+            Func<float> getBoardOpacity, DebugHapticOutput haptics, ISettingsPointer settingsPointer)
         {
             _session = session ?? throw new ArgumentNullException(nameof(session));
             _platform = platform ?? throw new ArgumentNullException(nameof(platform));
             _texture = texture != null ? texture : throw new ArgumentNullException(nameof(texture));
             _settingsTexture = settingsTexture != null ? settingsTexture : throw new ArgumentNullException(nameof(settingsTexture));
+            _getBoardOpacity = getBoardOpacity ?? throw new ArgumentNullException(nameof(getBoardOpacity));
             _haptics = haptics;
             if (settingsPointer != null)
                 _settingsMouse = new SettingsMouseInput(settingsPointer, new Vector2Int(settingsTexture.width, settingsTexture.height));
@@ -71,7 +74,9 @@ namespace VRime.App.View
             }
             else if (_session.IsOpen)
             {
+                GUI.color = new Color(1f, 1f, 1f, _getBoardOpacity());
                 GUI.DrawTexture(area, _texture, ScaleMode.ScaleToFit, true);
+                GUI.color = previous;
             }
             else
             {

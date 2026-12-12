@@ -87,10 +87,6 @@ namespace VRime.App.View
         [Tooltip("2文字以上のラベル（機能レイヤーのキー）。")]
         [SerializeField] float _cellFunctionFontSize = 38f;
 
-        [Tooltip("変換中など、パネルが操作を受けない間の不透明度。")]
-        [Range(0f, 1f)]
-        [SerializeField] float _panelDimAlpha = 0.35f;
-
         [Header("パネルの見出し（役割）")]
         [Tooltip("役割（子音・母音）。")]
         [SerializeField] Color _captionRole = new Color(0.96f, 0.97f, 0.98f, 1f);
@@ -217,7 +213,6 @@ namespace VRime.App.View
         public Color CellHintSelected => _cellHintSelected;
         public float CellFontSize => _cellFontSize;
         public float CellFunctionFontSize => _cellFunctionFontSize;
-        public float PanelDimAlpha => _panelDimAlpha;
 
         public Color CaptionRole => _captionRole;
         public Color CaptionRoleFunction => _captionRoleFunction;
@@ -295,7 +290,6 @@ namespace VRime.App.View
             if (!Enum.IsDefined(typeof(ColorTheme), _id)) throw new InvalidOperationException(name + " のテーマが未知の値です: " + _id);
             if (!(_cellFontSize > 0f)) throw new InvalidOperationException(name + " の文字の大きさ（1文字）が正ではありません: " + _cellFontSize);
             if (!(_cellFunctionFontSize > 0f)) throw new InvalidOperationException(name + " の文字の大きさ（2文字以上）が正ではありません: " + _cellFunctionFontSize);
-            if (!(_panelDimAlpha >= 0f && _panelDimAlpha <= 1f)) throw new InvalidOperationException(name + " の暗くしたパネルの不透明度が 0〜1 ではありません: " + _panelDimAlpha);
         }
     }
 }
